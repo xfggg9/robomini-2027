@@ -1,0 +1,15 @@
+{
+  "//": "任务书 §1.2 A/B 所列插件 + 中文语言包，不引入无关工具",
+  "recommendations": [
+    "ms-vscode.cpptools",
+    "ms-python.python",
+    "ms-vscode.cmake-tools",
+    "ms-iot.vscode-ros",
+    "eamodio.gitlens",
+    "yzhang.markdown-all-in-one",
+    "hediet.vscode-drawio",
+    "bierner.markdown-mermaid",
+    "cschlosser.doxdocgen",
+    "ms-ceintl.vscode-language-pack-zh-hans"
+  ]
+}

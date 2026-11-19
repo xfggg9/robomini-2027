@@ -1,0 +1,39 @@
+# 构建产物与临时文件
+**/build/
+**/install/
+**/log/
+**/devel/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/cmake-build-*/
+**/CMakeFiles/
+**/CMakeCache.txt
+**/cmake_install.cmake
+**/Makefile
+**/*.o
+**/*.so
+**/*.a
+
+# 仿真运行产物
+**/*.bag
+**/*.bag.db3
+**/metadata.yaml
+sim/robomini_sim/ros2_ws/build/
+sim/robomini_sim/ros2_ws/install/
+sim/robomini_sim/ros2_ws/log/
+sim/robomini_sim/gz_plugins/build/
+
+# 本地调试与下载缓存
+*.deb
+*.vsix
+*.log
+.vscode/*.log
+
+# WorkBuddy 项目数据与系统回收站（不入库，不删除）
+.workbuddy/
+.Trash-*/
+
+# 大文件走 Git LFS，见 .gitattributes（勿在此处忽略）
+# VS Code 自动生成的浏览缓存数据库（体积巨大，禁止入库）
+.vscode/browse.vc.db*

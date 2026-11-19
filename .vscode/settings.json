@@ -1,0 +1,48 @@
+{
+  "//": "ROS 2 Jazzy + STM32F407 + Gazebo Harmonic 统一工作区设置（任务书 §1.1）",
+  "python.defaultInterpreterPath": "/home/xfg/.venvs/robomini-2027/bin/python",
+  "python.analysis.extraPaths": [
+    "/opt/ros/jazzy/lib/python3.12/site-packages"
+  ],
+  "C_Cpp.default.cppStandard": "c++17",
+  "C_Cpp.default.cStandard": "c11",
+  "C_Cpp.default.includePath": [
+    "${workspaceFolder}/**",
+    "/opt/ros/jazzy/include/**",
+    "/usr/include/gz/**",
+    "/usr/include/eigen3",
+    "/usr/include/opencv4"
+  ],
+  "C_Cpp.default.compilerPath": "/usr/bin/g++",
+  "cmake.cmakePath": "/usr/bin/cmake",
+  "cmake.generator": "Ninja",
+  "ros.distro": "jazzy",
+  "files.encoding": "utf8",
+  "files.eol": "\n",
+  "files.trimTrailingWhitespace": true,
+  "editor.rulers": [100],
+  "[markdown]": {
+    "editor.wordWrap": "on"
+  },
+  "git.autofetch": true,
+  "gitlens.currentLine.enabled": false,
+  "search.exclude": {
+    "**/build/**": true,
+    "**/install/**": true,
+    "**/log/**": true,
+    "**/.workbuddy/**": true
+  },
+  "files.exclude": {
+    "**/__pycache__": true
+  },
+  "ROS2.distro": "jazzy",
+  "python.autoComplete.extraPaths": [
+    "/opt/ros/jazzy/opt/gz_sim_vendor/lib/python",
+    "/opt/ros/jazzy/opt/sdformat_vendor/lib/python",
+    "/opt/ros/jazzy/opt/gz_transport_vendor/lib/python",
+    "/opt/ros/jazzy/opt/gz_msgs_vendor/lib/python",
+    "/opt/ros/jazzy/opt/gz_math_vendor/lib/python",
+    "/opt/ros/jazzy/lib/python3.12/site-packages"
+  ],
+  "cmake.sourceDirectory": "/home/xfg/robomini-2027/sim/robomini_sim/gz_plugins"
+}

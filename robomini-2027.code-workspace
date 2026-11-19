@@ -1,0 +1,33 @@
+{
+  "//": "多根工作区：下位机 STM32F407 与上位机 ROS 2 视觉共用（任务书 §1.1）",
+  "folders": [
+    { "name": "00 仓库根", "path": "." },
+    { "name": "01 文档 docs", "path": "docs" },
+    { "name": "02 下位机 firmware", "path": "firmware" },
+    { "name": "03 上位机 vision", "path": "vision" },
+    { "name": "04 仿真 sim", "path": "sim" },
+    { "name": "05 工具 tools", "path": "tools" },
+    { "name": "06 测试 tests", "path": "tests" },
+    { "name": "07 数据集 datasets", "path": "datasets" }
+  ],
+  "settings": {
+    "python.defaultInterpreterPath": "/home/xfg/.venvs/robomini-2027/bin/python",
+    "C_Cpp.default.cppStandard": "c++17",
+    "ros.distro": "jazzy",
+    "files.encoding": "utf8"
+  },
+  "extensions": {
+    "recommendations": [
+      "ms-vscode.cpptools",
+      "ms-python.python",
+      "ms-vscode.cmake-tools",
+      "ms-iot.vscode-ros",
+      "eamodio.gitlens",
+      "yzhang.markdown-all-in-one",
+      "hediet.vscode-drawio",
+      "bierner.markdown-mermaid",
+      "cschlosser.doxdocgen",
+      "ms-ceintl.vscode-language-pack-zh-hans"
+    ]
+  }
+}

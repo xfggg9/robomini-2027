@@ -1,0 +1,4 @@
+[submodule "sim/robomini_sim"]
+	path = sim/robomini_sim
+	url = https://github.com/tianze-dev/robomini_sim.git
+	branch = main
