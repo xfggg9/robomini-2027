@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>robomini_vision</name>
+  <version>0.1.0</version>
+  <description>ROBOMINI 发射架自瞄算法：相机显示、灯效识别、位姿解算、弹道、预测、云台控制、火控。</description>
+  <maintainer email="13160835701@163.com">robomini-algorithm</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>robomini_interfaces</exec_depend>
+  <exec_depend>robomini_vision_interfaces</exec_depend>
+  <test_depend>pytest</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

@@ -13,6 +13,7 @@
   "settings": {
     "python.defaultInterpreterPath": "/home/xfg/.venvs/robomini-2027/bin/python",
     "C_Cpp.default.cppStandard": "c++17",
+    "C_Cpp.intelliSenseEngine": "disabled",
     "ros.distro": "jazzy",
     "files.encoding": "utf8"
   },

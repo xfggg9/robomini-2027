@@ -1,61 +1,152 @@
 # ROBOMINI 2027 · 机甲杯校队仓库
 
 华南理工大学「机甲杯」校级比赛队伍仓库，覆盖机械 / 电控 / 算法三方向。
+本期（2026-11-19 ~ 2026-12-20）算法组交付**仿真自动打靶 + 现实相机路径（②）**；手动车、下位机轮臂与实车云台/发射从 2027-01 起开发。
 
-## 快速导航
+> 中期考核代码在 **`midterm` 分支**；现实环境算法在 **`real` 分支**（目录 `real/`，只做真实相机+检测，不启动云台/发射）。`main` 保持实车基线，2027-01 起在 `main` 迭代实车完整版。
 
-| 入口 | 路径 | 说明 |
+- 赛项背景、规则约束与模块规格： [`docs/00-算法组任务书.md`](docs/00-算法组任务书.md)
+- 全部数值（尺寸 / 阈值 / 频率 / 评分）： [`docs/10-参数总表.md`](docs/10-参数总表.md)
+- 话题 / 消息 / 开火语义 / 真值隔离： [`docs/20-接口协议.md`](docs/20-接口协议.md)
+- 提交材料与证据清单： [`docs/40-中期考核提交清单.md`](docs/40-中期考核提交清单.md)
+- 双路径运行（现实相机 / 仿真）： [`docs/46-双路径运行说明.md`](docs/46-双路径运行说明.md)
+- 下位机轮臂暂缓说明： [`docs/45-下位机算法暂缓说明.md`](docs/45-下位机算法暂缓说明.md)
+- 分支 / 提交 / 评审规范： [`docs/41-开发与评审规范.md`](docs/41-开发与评审规范.md)
+
+## Quickstart
+
+前置：Ubuntu 24.04 LTS + ROS 2 Jazzy + Gazebo Harmonic（版本组合见 `docs/10` 的 `SIM-01`）。
+首次拉取必须带 `--recursive`（仿真为 submodule）。
+
+```bash
+# 1) 拉取（含仿真 submodule）
+git clone --recursive https://github.com/xfggg9/robomini-2027.git
+cd robomini-2027
+
+# 2) 检查环境（打印各组件版本）
+tools/setup_env.sh
+
+# 3) 构建仿真（首次或升级 submodule 后）
+export TMPDIR=/var/tmp          # /tmp 空间不足时必需
+cd sim/robomini_sim && bash scripts/build.sh && cd ../..
+
+# 4) 构建视觉工作区（自动加载仿真 underlay）
+tools/build_all.sh
+
+# 5a) 现实相机 ②：真实画面 + 检测（不启动仿真/云台/发射）
+CAMERA_DEVICE=/dev/video0 tools/run_real.sh
+
+# 5b) 仿真 ①③④：一键仿真 + 视觉三节点 + 录制证据（Ctrl-C 结束）
+tools/run_demo.sh
+
+# 6) 只启动仿真 / 只启动视觉（两个终端）
+tools/run_sim.sh                       # 终端 A
+tools/run_algo.sh                      # 终端 B（先 source tools/ros_env.sh）
+```
+
+常用环境变量（脚本有默认值；多实例并行时 `SIM_PARTITION` 必须唯一）：`SIM_SIDE`（`blue`/`red`）、`SIM_PARTITION`（Gazebo 实例隔离名）、`AMMO_QUOTA`（发弹额度，评测口径见 `docs/10` `I-04`）、`RECORD`（`1` 录制证据 / `0` 不录制）。
+
+评测与录包：
+
+```bash
+tools/record_bag.sh run_20261201_fixed_blue        # 录包 → evidence/bags/
+python3 tools/eval/eval_run.py --duration <秒数> --out evidence/eval/<名称>
+```
+
+## 目录结构
+
+```text
+├── docs/                # 单一事实源：任务书 / 参数表 / 接口 / 标定报告 / 提交清单 / 开发规范
+├── vision/src/          # 上位机 colcon 工作区（本期主力）
+│   ├── robomini_vision_interfaces/   # RuneDetection / AimStatus
+│   ├── robomini_vision/              # 节点与算法模块（camera/detector/solver/...）
+│   └── robomini_vision_bringup/      # launch 与 config/sim.yaml
+├── real/                # 现实相机路径（真实画面+检测；不启云台/发射）
+├── firmware/            # STM32F407（下位机轮臂暂缓，见 docs/45）
+├── sim/                 # robomini_sim submodule + 部署说明
+├── tools/               # setup_env / build_all / run_sim / run_algo / run_demo / run_real / record / eval
+├── tests/ datasets/     # 单测 / 仿真在环用例；Git LFS 样本与录包
+├── evidence/            # 本地产出：录包 / 截图 / 视频（不入库）
+└── robomini-2027.code-workspace
+```
+
+## 里程碑
+
+| 阶段 | 日期 | 目标 |
 |---|---|---|
-| 算法组任务书 | [`docs/00-算法组任务书.md`](docs/00-算法组任务书.md) | 三大板块方案、模块分层、参数需求，方案唯一事实源 |
-| 参数总表 | [`docs/10-参数总表.md`](docs/10-参数总表.md) | **所有数值只在这里**；正文与代码一律按编号引用 |
-| 接口协议 | [`docs/20-接口协议.md`](docs/20-接口协议.md) | 串口帧 / ROS 2 话题 / 坐标系 / 单位 |
-| 标定与测试报告 | [`docs/30-标定与测试报告/`](docs/30-标定与测试报告/) | 相机内参、弹速-落点表、延迟测量、仿真通关记录 |
-| 仿真平台 | [`sim/robomini_sim/`](sim/robomini_sim/) | `robomini_sim` 子模块，已锁定 commit |
+| S0 | 11-20 ~ 11-22 | 仓库、文档 v0.2、参数与接口冻结 |
+| S1–S3 | 11-23 ~ 12-05 | ② 相机显示 → ① 灯效识别标注 → ③ 位姿与枪管转角 |
+| S4–S7 | 12-06 ~ 12-17 | ④ 固定靶 → 随机固定靶 → 小能量机关 → 大能量机关 |
+| S8 | 12-18 ~ 12-19 | 冻结、打 tag、材料自检（`midterm` 不合并 `main`） |
+| 中期提交 | 2026-12-20 23:59 | 组长统一提交（`docs/40`） |
 
-## 目录结构（对应任务书 §1.3）
+详细计划、回归用例与风险见 [`docs/00`](docs/00-算法组任务书.md) §5。
 
+## 分支与提交
+
+| 项 | 约定 |
+|---|---|
+| 稳定分支 | `main`：可演示 / 可提交 / 可复现，禁止直接 push |
+| 仿真分支 | `midterm`：仿真环境特供（依赖 `robomini_sim`），**不合并 `main`**；S8 后打 tag `midterm-20261220`。实车版 2027-01 起在 `main` 迭代 |
+| 功能分支 | `feat/<模块>-<简述>`，从 `midterm` 切出，PR 合回 |
+| 提交规范 | Conventional Commits（`feat:` / `fix:` / `params:` / `docs:` / `test:` …） |
+| 参数变更 | 单独 `params: <编号> <摘要>`，先改 `docs/10` 再改配置 |
+| 评审 | 至少 1 人；接口 / 参数 / 坐标系变更需算法 + 电控会签 |
+
+完整流程见 [`docs/41-开发与评审规范.md`](docs/41-开发与评审规范.md)。
+
+## 验收命令
+
+```bash
+source tools/ros_env.sh
+
+# 仿真基础（E3）
+ros2 topic hz /camera/image_raw              # 频率对照 docs/10 SIM-03
+ros2 topic echo /camera/camera_info --once   # 内参对照 SIM-02
+
+# 视觉链路（E5–E8）
+ros2 topic hz /vision/image_view
+ros2 topic hz /vision/rune_detection
+ros2 topic echo /vision/aim_status --once
+ros2 topic hz /vision_to_gimbal
+
+# 测试
+cd vision && colcon test --packages-select robomini_vision && colcon test-result --verbose
+python3 -m pytest tests/unit -q
+
+# 真值隔离（E9，完整命令见 docs/20 §6）
+grep -rn "rune/state" vision/src/robomini_vision --include='*.py' --include='*.yaml'
 ```
-├── docs/                  # 单一事实源：任务书 / 参数总表 / 接口协议 / 测试报告
-├── firmware/              # STM32F407：common, rc, chassis, arm, brush, storage, comm
-├── vision/                # 上位机 ROS 2：config, hal, detector, solver,
-│                          #   ballistic, predictor, controller, fire_control, launch
-├── sim/                   # robomini_sim（submodule，锁定 commit）+ 部署说明
-├── tools/                 # 离线拟合、录包回放、命中率/延迟统计
-├── tests/                 # 单元测试 + SIL 用例清单
-├── datasets/              # Git LFS：灯效样本、实车录包
-├── .vscode/               # 工作区设置（settings.json）、推荐插件（extensions.json）
-├── robomini-2027.code-workspace  # 多根工作区文件（放仓库根，相对路径才正确）
-├── .gitignore / .gitattributes  # 构建产物排除 / Git LFS 规则
-└── README.md
-```
 
-> 打开方式：`code robomini-2027.code-workspace`（或 VS Code 里 File → Open Workspace from File）。
-> 该工作区含 8 个根：仓库根、docs、firmware、vision、sim、tools、tests、datasets。
-> `.vscode/` 内的 `settings.json` 已把 Python 解释器指向 `/home/xfg/.venvs/robomini-2027`。
+## 文档导航
+
+| 文档 | 内容 |
+|---|---|
+| [`docs/00`](docs/00-算法组任务书.md) | 范围、架构、模块规格、排期、回归与风险 |
+| [`docs/10`](docs/10-参数总表.md) | `FLD` / `REG` / `SIM` / `H` / `I` 与 `TBD` 分组 |
+| [`docs/20`](docs/20-接口协议.md) | 节点、话题、QoS、消息、开火语义、串口帧、标定文件 |
+| [`docs/30`](docs/30-标定与测试报告/README.md) | 标定与测试 SOP、四阶段记录 |
+| [`docs/40`](docs/40-中期考核提交清单.md) | 材料、证据、视频分镜、DoD |
+| [`docs/41`](docs/41-开发与评审规范.md) | 分支、提交、PR、代码风格 |
+
+## 常见问题
+
+| 现象 | 处理 |
+|---|---|
+| `colcon` / `ros2` 找不到 | 先 `source /opt/ros/jazzy/setup.bash`，再 `source tools/ros_env.sh`；顺序不能反 |
+| 仿真构建失败、`/tmp` 空间不足 | `export TMPDIR=/var/tmp` 后重试（`sim/部署说明.md`） |
+| 多实例数据串台 | `SIM_PARTITION` 必须唯一；必要时同时设置 `ROS_DOMAIN_ID` |
+| 相机不出图 / 云台不响应 | 确认仿真已启动、`side` 正确；指令需持续发布且间隔小于 `SIM-10` 超时 |
+| 画面显示但不开火 | 检查 `enable_fire`、pending 唯一性、瞄准容差 `H-13`、额度与冷却 |
+| `git clone` 后 `sim/` 为空 / 大文件失败 | 使用 `--recursive` 或 `git submodule update --init --recursive`；大文件走 Git LFS，`evidence/` 不入库 |
 
 ## 环境基线
 
-| 项 | 版本 |
+| 项 | 说明 |
 |---|---|
-| OS | Ubuntu 24.04 LTS |
-| ROS 2 | Jazzy |
-| Gazebo | Harmonic / gz-sim 8.15.0 |
-| CMake / 编译器 | 3.28.3 / GCC 13.3 (C++17) |
-| 视觉与数学 | OpenCV 4.6.0 / Eigen 3.4.0 / Ceres 2.2.0 |
-| 下位机 | gcc-arm-none-eabi 13.2.1（交叉编译下位机算法代码） |
-| Python venv | `/home/xfg/.venvs/robomini-2027`（`--system-site-packages`） |
-| IDE | VS Code 1.146.0 + 任务书 §1.2 A/B 所列插件 |
-| 仿真 | `sim/robomini_sim` submodule @ `7cb6561` |
-| Git | `main` 分支 + Git LFS + submodule 锁定 |
+| OS / ROS 2 / Gazebo / submodule | 版本与锁定 commit 见 `docs/10` `SIM-01`，全员保持一致；`git submodule status` 可核对 |
+| 渲染 / Python | 优先 GPU（headless EGL），无 GPU 回退 CPU；使用系统 Python 3 与 ROS 2 Jazzy 绑定 |
 
-## 使用约定
+## License
 
-- **数值只写进 `docs/10-参数总表.md`**；参数变更单独用 `params:` 提交，并按任务书 §3.8 执行回归清单。
-- 分支：`main`（可演示/可提交）、`dev`（集成）、`feat/<模块ID>-<简述>`。
-- 提交规范：Conventional Commits（`feat:` / `fix:` / `params:` / `docs:` / `test:`）。
-- 大文件走 Git LFS，规则见 `.gitattributes`。
-- 接口变更必须先改 `docs/20-接口协议.md` 再改实现。
-
-## 下一步
-
-按任务书 §2 分模块启动编码；参数回填前先更新 `docs/10-参数总表.md`。
+本仓库代码以 MIT 许可发布；规则手册与比赛资料版权归赛事主办方 / 华南虎机器人实验室所有。

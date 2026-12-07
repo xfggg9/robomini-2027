@@ -1,0 +1,121 @@
+# ROBOMINI 视觉 · 仿真配置（数值来源见 docs/10-参数总表.md，编号标注在注释里）
+#
+# 使用：ros2 launch robomini_vision_bringup sim.launch.py  （自动加载本文件）
+# 修改参数请先改 docs/10，再同步本文件；禁止在代码里硬编码尺寸。
+
+# ---------------------------------------------------------------- 相机（M3.1 / ②）
+# 注意：本文件不使用 `/**` 通配段——ROS 2 中它会压制 launch 传入的通配覆盖（side/annotated_dir 等）。
+camera_node:
+  ros__parameters:
+    use_sim_time: true
+    image_topic: /camera/image_raw
+    info_topic: /camera/camera_info
+    #: 原始画面转发话题（供检测节点 / 录包 / 外部工具）
+    view_topic: /vision/image_view
+    #: 采集与显示节流（Hz）；显示窗口在无头环境自动跳过
+    display: true
+    max_rate: 60.0
+    #: 录像/证据目录（相对当前工作目录或绝对路径）
+    record_dir: evidence
+    record_mp4: false
+    record_fps: 30.0
+    #: 实时显示窗口名
+    window_name: "ROBOMINI vision"
+    #: 统计打印周期（s）：fps / 采集→发布延迟
+    stats_period: 1.0
+
+# ---------------------------------------------------------------- 灯效识别（M3.2 / ①）
+detector_node:
+  ros__parameters:
+    use_sim_time: true
+    image_topic: /camera/image_raw
+    gimbal_topic: /gimbal_to_vision
+    detection_topic: /vision/rune_detection
+    #: 检测频率上限（Hz），60 Hz 图像无需全帧处理
+    max_rate: 30.0
+    #: 预处理缩放（<1 时先下采样检测，提升处理速度；坐标自动换算回全分辨率）
+    detect_scale: 1.0
+    #: 蓝方灯条 HSV 阈值（OpenCV H∈[0,180]）；红方在 side:=red 时由节点切换
+    #: 仿真实测：蓝方亮灯条 H=101、S=255、V=255（RGB≈0,159,255），场地蓝线 H≈120
+    hsv_lower_blue: [95, 170, 170]
+    hsv_upper_blue: [112, 255, 255]
+    #: 红方灯条 H 接近 0/180（两段区间）；仿真实测：亮灯条 H=2~3、S≈183、V≈248（RGB≈248,88,70），
+    #: 场地红线 H=0、S≈250、V≈240 —— 两者都会落进 [0,170,170]~[10,255,255]，
+    #: 因此红方额外依赖灯条形状过滤 + target_radius_tolerance 靶心圆环校验；实车需复标
+    hsv_lower_red: [0, 170, 170]
+    hsv_upper_red: [10, 255, 255]
+    hsv_lower_red2: [170, 170, 170]
+    hsv_upper_red2: [180, 255, 255]
+    #: 灯条连通域面积范围（px）与形状约束（最小边 / 最大边 / 最大长宽比）
+    bar_area_min: 25
+    bar_area_max: 20000
+    bar_min_side: 2.5
+    bar_max_side: 120.0
+    bar_max_aspect: 8.0
+    #: mask 形态学开运算核（去孤立噪点；0/1 表示关闭）
+    morph_kernel: 3
+    #: 同一靶内灯条的聚类距离（px）；相邻靶约 220 px，安全阈值 100 px
+    cluster_distance: 100.0
+    #: 聚类后一簇灯条数判定：pending 靶 4 条全亮、active 靶仅 2 条切向亮
+    pending_min_bars: 3
+    active_min_bars: 2
+    #: 靶板 ROI 判定：内切圆内亮像元比例阈值（仿真实测 pending≈0.11、active≈0.055、off=0）
+    slot_lit_ratio_pending: 0.070
+    slot_lit_ratio_active: 0.022
+    #: ROI 半径系数（半径 = fx·plate_size/2/depth·scale）
+    roi_radius_scale: 1.0
+    #: 反投影点到靶盘轴心距离必须 ≈ 五靶半径 350 mm 的容差（m）；
+    #: 用于滤除场地红/蓝线条等非靶面亮块（红方阈值必须包含场地红线时尤其重要）
+    target_radius_tolerance: 0.10
+    #: pending 状态去抖帧数、最大丢失帧数、槽位 ACTIVE/OFF 去抖帧数
+    debounce_frames: 3
+    max_lost_frames: 15
+    state_debounce_frames: 3
+    #: coasting 时置信度衰减系数（每丢失一帧乘一次）
+    coast_confidence_decay: 0.55
+    #: 云台反馈超时（s），超时输出空检测
+    gimbal_timeout: 0.5
+    #: 标注模式：full=调试全量（HUD/统计/灯条点）；lights=仅灯效标注（供交付视频）
+    annotate_mode: full
+    #: 发布标注图话题（annotated_dir / annotated_save_rate 由 launch 参数下发）
+    annotated_topic: /vision/annotated
+    #: 标注图落盘目录（空=不落盘）；按 annotated_save_rate 限频
+    annotated_dir: ""
+    annotated_save_rate: 5.0
+    #: 是否画出灯条中心/簇中心（调试）
+    draw_bars: true
+    #: 统计打印周期（s）
+    stats_period: 1.0
+
+# ---------------------------------------------------------------- 自瞄（M3.3–M3.8 / ③④）
+aimer_node:
+  ros__parameters:
+    use_sim_time: true
+    detection_topic: /vision/rune_detection
+    gimbal_topic: /gimbal_to_vision
+    command_topic: /vision_to_gimbal
+    status_topic: /vision/aim_status
+    #: 控制频率（Hz）；>1 s 无指令仿真侧回 idle，必须持续发布
+    control_rate: 50.0
+    #: 端到端延迟补偿（s）：图像曝光→检测→指令→云台响应
+    latency: 0.06
+    #: 云台对准门限（rad，约 0.35°）与开火冷却（s）
+    aim_tolerance: 0.006
+    fire_cooldown: 0.55
+    #: 命中确认超时（s）与单靶最大重试次数
+    hit_timeout: 0.85
+    max_retry: 3
+    #: 预测器窗口与模式判定阈值
+    pred_window_linear: 1.0
+    pred_window_sine: 2.4
+    pred_static_ptp: 0.05
+    pred_linear_rmse: 0.012
+    pred_omega_min: 1.80
+    pred_omega_max: 2.10
+    pred_omega_step: 0.005
+    #: 是否允许开火（调试时可置 false 只跟踪）
+    enable_fire: true
+    #: 弹速（m/s，仿真实测；实车按 TBD-GIM-08 重标）
+    bullet_speed: 12.0
+    #: 识别置信度门限
+    min_confidence: 0.35

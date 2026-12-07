@@ -1,0 +1,24 @@
+header:
+  stamp:
+    sec: 97
+    nanosec: 617000000
+  frame_id: ''
+fire_state: 3
+motion_mode: unknown
+target_position:
+- 0.35
+- -0.116
+- 0.928
+target_yaw: 0.148908
+target_pitch: 0.222342
+gimbal_yaw: 0.148908
+gimbal_pitch: 0.222342
+err_yaw: 0.0
+err_pitch: 0.0
+distance: 0.0
+flight_time: 0.0
+hits: 39
+shots: 65
+last_hit_valid: true
+latency_ms: 24.0
+---

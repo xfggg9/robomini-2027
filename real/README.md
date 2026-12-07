@@ -1,0 +1,78 @@
+# 现实相机路径（真实环境算法）
+
+本目录是**真实环境路径**的实现与入口，与仿真路径（`vision/` + `tools/run_demo.sh`）在目录、配置、运行流程上分离。
+
+## 1. 这条路径做什么
+
+```text
+电脑摄像头 (/dev/video0)
+  → real/nodes/real_camera_node.py
+      /camera/image_raw/compressed（JPEG，默认）、/camera/camera_info
+  → real/nodes/real_detector_node.py（二维跟随）
+      /vision/rune_detection、/vision/annotated；本地窗口直接显示标注图
+```
+
+- **只做**：真实画面读取/显示 + 灯效检测 + 二维跟随（圆检测 + 灯条相位）+ 标注图显示。
+- **不做**：云台/舵机转向、发射、弹道、火控；现实路径没有这些硬件，也不需要。
+- **不会启动** Gazebo / 仿真相机 / `aimer_node`。
+
+## 2. 运行
+
+```bash
+cd robomini-2027
+source tools/ros_env.sh          # 或 source /opt/ros/jazzy/setup.bash + sim/vision install
+tools/build_all.sh               # 首次需要构建视觉包
+
+CAMERA_DEVICE=/dev/video0 tools/run_real.sh
+```
+
+默认会打开两个窗口：
+
+1. **ROBOMINI real camera**：电脑摄像头真实画面（不叠加任何文字）；
+2. **ROBOMINI annotated**：检测算法输出的标注图（`/vision/annotated`）。
+
+无真实画面窗口、只看标注：
+
+```bash
+DISPLAY_WINDOW=false SHOW_ANNOTATED=true tools/run_real.sh
+```
+
+> 标注窗口由检测节点直接绘制；默认使用 640×480@30 的 JPEG 压缩流（`REAL-07`），
+> 避免大图经 ROS 转发导致卡顿。
+
+只发布话题、远程查看：
+
+```bash
+DISPLAY_WINDOW=false SHOW_ANNOTATED=false tools/run_real.sh
+ros2 run rqt_image_view rqt_image_view /vision/annotated       # 标注图（默认）
+# 真实画面默认只走本地窗口；如需远程，可临时把 real.yaml 的 publish_raw 设为 true
+```
+
+**不自动录像**：按你的要求，现实路径不生成视频；需要时用系统录屏/手机录制窗口即可。
+
+## 3. 检查相机
+
+```bash
+ls -l /dev/video*
+python3 -c "import cv2; c=cv2.VideoCapture(0); print(c.isOpened(), c.get(3), c.get(4)); c.release()"
+```
+
+若打不开：确认用户在 `video` 组、设备未被其他程序占用（浏览器/会议软件常占用摄像头）；
+可用 `CAMERA_DEVICE=/dev/video1` 换设备。分辨率/帧率/设备在 `real/config/real.yaml` 调整。
+
+## 4. 边界与说明
+
+- 现实路径没有云台反馈、真实靶尺寸/相机标定：`real_detector_node.py` 用**二维跟随**
+  （圆检测 + 灯条相位 → 5 槽位标注），仅用于真实画面标注，**不参与云台/发射控制**。
+- 二维跟随只用图像平面信息，不保证真实 3D 位姿/尺寸精度；若后续需要真实位姿，需要另做相机标定与靶面几何。
+- `real/control_disabled/` 仅说明：分支中保留的云台/发射算法**不提供现实入口、不启动**。
+- 现实环境的视频由你自行运行并录制，仓库/提交包不包含现实环境录像。
+
+## 5. 与仿真路径的关系
+
+| 路径 | 入口 | 相机 | 是否启动云台/发射 | 用途 |
+|---|---|---|---|---|
+| 现实 | `tools/run_real.sh` | 电脑摄像头 | 否（代码保留但不启） | ② 真实相机画面 + 检测算法运行 |
+| 仿真 | `tools/run_demo.sh` | Gazebo 相机 | 是（完整打靶） | ①③④ 仿真识别/位姿/击打验证 |
+
+仿真路径的说明见 `README.md` 与 `docs/46-双路径运行说明.md`。

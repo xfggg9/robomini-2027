@@ -1,0 +1,51 @@
+{
+  "tests": [
+    {
+      "a": 0.78,
+      "omega": 1.884,
+      "label": "min a / min ω",
+      "completed_5": true,
+      "hits": 5,
+      "shots": 5,
+      "elapsed_s": 7.59,
+      "hit_rate": 1.0,
+      "timeout": false
+    },
+    {
+      "a": 0.78,
+      "omega": 2.0,
+      "label": "min a / max ω",
+      "completed_5": true,
+      "hits": 5,
+      "shots": 6,
+      "elapsed_s": 9.38,
+      "hit_rate": 0.833,
+      "timeout": false
+    },
+    {
+      "a": 1.045,
+      "omega": 1.884,
+      "label": "max a / min ω",
+      "completed_5": true,
+      "hits": 5,
+      "shots": 6,
+      "elapsed_s": 8.89,
+      "hit_rate": 0.833,
+      "timeout": false
+    },
+    {
+      "a": 1.045,
+      "omega": 2.0,
+      "label": "max a / max ω",
+      "completed_5": true,
+      "hits": 5,
+      "shots": 5,
+      "elapsed_s": 8.2,
+      "hit_rate": 1.0,
+      "timeout": false
+    }
+  ],
+  "all_completed": true,
+  "total_shots": 22,
+  "total_hits": 20
+}

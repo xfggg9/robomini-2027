@@ -1,0 +1,44 @@
+{
+  "duration_s": 100.0,
+  "samples": 1836,
+  "pending_lock_rate": 0.6803,
+  "theta_err_rms_deg": 39.578,
+  "theta_err_max_deg": 178.961,
+  "active_count_match_rate": 0.7527,
+  "aim_err_yaw_rms_deg": 3.172,
+  "aim_err_pitch_rms_deg": 2.92,
+  "fire_err_yaw_max_deg": 0.945,
+  "fire_err_pitch_max_deg": 2.356,
+  "fire_frames": 53,
+  "stages": [
+    "fixed",
+    "random_fixed",
+    "small",
+    "big",
+    "small",
+    "big",
+    "small",
+    "big",
+    "small",
+    "big",
+    "small",
+    "big"
+  ],
+  "motion_modes": {
+    "unknown": 204,
+    "constant": 554,
+    "static": 5,
+    "sine": 2
+  },
+  "score_total": 2920,
+  "score_penalty": 0,
+  "balls_fired": 59,
+  "mode_hits": [
+    5,
+    5,
+    25,
+    22
+  ],
+  "fire_shots": 59,
+  "visual_hits": 39
+}
