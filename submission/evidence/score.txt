@@ -1,0 +1,9 @@
+total: 2800
+mode_hits:
+- 5
+- 5
+- 25
+- 20
+penalty: 0
+balls_fired: 62
+---

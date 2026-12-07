@@ -10,30 +10,42 @@
 **/CMakeFiles/
 **/CMakeCache.txt
 **/cmake_install.cmake
-**/Makefile
 **/*.o
 **/*.so
 **/*.a
+vision/install/
+vision/log/
+vision/build/
 
-# 仿真运行产物
+# 运行产物（录包 / 视频不入库，见 .gitattributes）
 **/*.bag
 **/*.bag.db3
+**/*.mcap
 **/metadata.yaml
-sim/robomini_sim/ros2_ws/build/
-sim/robomini_sim/ros2_ws/install/
-sim/robomini_sim/ros2_ws/log/
-sim/robomini_sim/gz_plugins/build/
+**/*.mp4
+**/*.avi
 
 # 本地调试与下载缓存
 *.deb
 *.vsix
 *.log
 .vscode/*.log
-
-# WorkBuddy 项目数据与系统回收站（不入库，不删除）
+.vscode/browse.vc.db*
 .workbuddy/
 .Trash-*/
 
-# 大文件走 Git LFS，见 .gitattributes（勿在此处忽略）
-# VS Code 自动生成的浏览缓存数据库（体积巨大，禁止入库）
-.vscode/browse.vc.db*
+# 证据目录：运行产物不入库（关键帧另存 docs/30 报告目录后提交）
+evidence/annotated/
+evidence/videos/
+evidence/bags/
+evidence/logs/
+evidence/runs/
+evidence/*.mp4
+evidence/**/*.bag
+
+# 中期考核提交包：原始录制与大文件不入库（文档 .md 正常入库）
+submission/raw/
+submission/dist/
+submission/videos/
+submission/标注图/
+submission/*.zip
