@@ -1,6 +1,8 @@
 # 现实相机路径配置（真实环境，不启动仿真/云台/发射）
 #
 # 设备/分辨率以本机实测为准；默认 /dev/video0 640×480@30（可用 tools/run_real.sh 覆盖）。
+# 外置 UVC 摄像头：先用 `v4l2-ctl --list-devices` 找 capture 节点（常见 /dev/video2），
+# 再改 device/width/height/fps/fourcc；选型与协议说明见 real/CAMERA.md。
 
 real_camera_node:
   ros__parameters:

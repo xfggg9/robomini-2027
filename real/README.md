@@ -83,3 +83,7 @@ python3 -c "import cv2; c=cv2.VideoCapture(0); print(c.isOpened(), c.get(3), c.g
 不依赖 ROS/GPIO。参数在 `real/config/chassis.yaml`；实车 HAL、L298N 引脚和编码器 CPR 待确认。
 
 STM32F407 底层控制/编码器/L298N 引脚模板见 `real/mcu/README.md`。
+
+## 7. 外置摄像头
+
+内置摄像头切换为外置 USB 摄像头的选型、配置、驱动与传输协议说明见 `real/CAMERA.md`。
