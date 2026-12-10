@@ -20,7 +20,7 @@ def make_model(**kw):
         nominal_rpm=kw.get("nominal_rpm", 37.0),
         wheel_radius=g.wheel_radius,
         transmission_ratio=kw.get("transmission_ratio", 1.0),
-        max_duty=kw.get("max_duty", 0.9),
+        max_duty=kw.get("max_duty", 0.70),
         encoder_counts_per_wheel_rev=kw.get("encoder_counts_per_wheel_rev"),
     )
     return MecanumModel(g, m)

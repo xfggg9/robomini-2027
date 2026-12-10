@@ -22,15 +22,15 @@ chassis:
   motor:
     nominal_rpm: 37.0              # 12 V 空载；实车需用编码器/转速计确认
     transmission_ratio: 1.0        # 轮转数/电机输出转数；直连=1，同步带需实测
-    max_duty: 0.80                 # L298N PWM 上限（用户确认 80%）
+    max_duty: 0.70                 # 先按 70% 测试，防止堵转烧板
     encoder_counts_per_wheel_rev: 11880 # 11 PPR × 270 减速比 × 4 倍频
-    encoder_signs: [1, 1, 1, 1]    # TBD：四轮编码器方向，实车校准
-    max_wheel_linear_mps: null     # 由 37 rpm、100 mm 轮、0.8 duty 计算 = 0.155 m/s
+    encoder_signs: [1, 1, 1, 1]    # 实车按前进方向校准；右侧可能需 -1
+    max_wheel_linear_mps: null     # 由 37 rpm、100 mm 轮、0.7 duty 计算 = 0.136 m/s
 
   limits:
-    max_vx_mps: 0.155              # 由 37 rpm、100 mm 轮、80% duty 计算
-    max_vy_mps: 0.155
-    max_wz_radps: 0.70
+    max_vx_mps: 0.136              # 由 37 rpm、100 mm 轮、70% duty 计算
+    max_vy_mps: 0.136
+    max_wz_radps: 0.67
     max_accel_mps2: 0.40
     max_alpha_radps2: 2.00
     max_decel_mps2: 0.60
@@ -48,20 +48,21 @@ chassis:
   driver:
     # 当前实际接线（临时）：每片 L298N 只用通道 A，同侧两个电机并联
     # 注意：这样无法独立控制四轮，不能做真正的麦轮横移；且两电机并联电流翻倍。
-    mode: "side_parallel"          # 推荐改为 "four_wheel_independent"
+    mode: "four_wheel_independent" # 已确认改为四轮独立
     board_count: 2
     pwm_frequency_hz: 20000
-    max_duty: 0.80
+    control_period_ms: 20          # 50 Hz
+    max_duty: 0.70
     left:
       board: "L298N-left"
       channel_a: {ena: "PA8 (TIM1_CH1)", in1: "PB0", in2: "PB1", motors: ["LF", "LR"]}
-      channel_b: {en: "PC6 (TIM8_CH1) TBD", in3: "PD0 TBD", in4: "PD1 TBD", motor: "LR"}
+      channel_b: {en: "PC6 (TIM8_CH1)", in3: "PD0", in4: "PD1", motor: "LR"}
     right:
       board: "L298N-right"
       channel_a: {ena: "PA9 (TIM1_CH2)", in1: "PC0", in2: "PC1", motors: ["RF", "RR"]}
-      channel_b: {en: "PC7 (TIM8_CH2) TBD", in3: "PD2 TBD", in4: "PD3 TBD", motor: "RR"}
+      channel_b: {en: "PC7 (TIM8_CH2)", in3: "PD2", in4: "PD3", motor: "RR"}
     encoder:
       left_front: {timer: "TIM2", ch1: "PA0", ch2: "PA1", counts: 11880}
       left_rear: {timer: "TIM3", ch1: "PB4 (NJTRST! 需 SWD)", ch2: "PB5", counts: 11880}
       right_front: {timer: "TIM4", ch1: "PB6", ch2: "PB7", counts: 11880}
-      right_rear: {timer: "TIM5", ch1: "PH10 (替代冲突的 PA0)", ch2: "PH11", counts: 11880}
+      right_rear: {timer: "TIM9", ch1: "PE5", ch2: "PE6", counts: 11880}

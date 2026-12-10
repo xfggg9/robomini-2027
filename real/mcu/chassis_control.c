@@ -51,6 +51,15 @@ void chassis_brake(Chassis *c)
     l298n_brake();
 }
 
+void chassis_disable(Chassis *c)
+{
+    c->last_vx = 0.0f;
+    c->last_vy = 0.0f;
+    c->last_wz = 0.0f;
+    for (int i = 0; i < 4; ++i) c->last_duty[i] = 0.0f;
+    l298n_disable();
+}
+
 void chassis_set_body_velocity(Chassis *c, float vx, float vy, float wz, float dt)
 {
     MecanumCommand cmd;

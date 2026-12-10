@@ -20,15 +20,15 @@ static int16_t enc_delta(WheelEncoder *e)
 
 void encoder_init_all(void)
 {
-    /* LLF/LR/RF 按用户映射；RR 使用 PH10/PH11 以避开 PA0/PA1 冲突 */
+    /* LF/LR/RF 按用户映射；RR 最终使用 TIM9 PE5/PE6，避开 PA0/PA1 冲突 */
     HAL_TIM_Encoder_Start(&htim2, TIM_CHANNEL_ALL); /* LF PA0/PA1 */
     HAL_TIM_Encoder_Start(&htim3, TIM_CHANNEL_ALL); /* LR PB4/PB5 */
     HAL_TIM_Encoder_Start(&htim4, TIM_CHANNEL_ALL); /* RF PB6/PB7 */
-    HAL_TIM_Encoder_Start(&htim5, TIM_CHANNEL_ALL); /* RR PH10/PH11 */
+    HAL_TIM_Encoder_Start(&htim9, TIM_CHANNEL_ALL); /* RR PE5/PE6 */
     enc_init_one(&enc_lf, &htim2, CHASSIS_ENC_LF_SIGN);
     enc_init_one(&enc_lr, &htim3, CHASSIS_ENC_LR_SIGN);
     enc_init_one(&enc_rf, &htim4, CHASSIS_ENC_RF_SIGN);
-    enc_init_one(&enc_rr, &htim5, CHASSIS_ENC_RR_SIGN);
+    enc_init_one(&enc_rr, &htim9, CHASSIS_ENC_RR_SIGN);
 }
 
 void encoder_read_all(int32_t delta_counts[4])

@@ -88,8 +88,8 @@ void l298n_set_wheel_duties(const float duty[4])
     channel_set(&ch_lr, duty[2]);
     channel_set(&ch_rr, duty[3]);
 #else
-    /* 当前并控接线：同侧两电机并联，只能给左右一个 duty。
-     * 这不是完整四轮麦轮控制：无法独立横移，仅用于当前临时接线。 */
+    /* 兼容旧并控接线：同侧两电机并联，只能给左右一个 duty。
+     * 默认已切换四轮独立；此分支仅用于临时回退。 */
     float left = 0.5f * (duty[0] + duty[2]);
     float right = 0.5f * (duty[1] + duty[3]);
     channel_set(&ch_lf, left);
@@ -98,6 +98,12 @@ void l298n_set_wheel_duties(const float duty[4])
 }
 
 void l298n_estop(void)
+{
+    /* 用户确认：急停采用短路制动，立即抱死 */
+    l298n_brake();
+}
+
+void l298n_disable(void)
 {
     channel_off(&ch_lf);
     channel_off(&ch_rf);

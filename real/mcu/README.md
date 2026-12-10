@@ -14,8 +14,8 @@
 | 轮径 | **100 mm**（轮网格待补，直径已确认） |
 | 麦轮布局 | X 型、左/右镜像 |
 | 轮距/轴距 | 0.206 m / 0.200 m（URDF 轮马达支架原点） |
-| 驱动 | 2×L298N，PWM 20 kHz，最大占空比 80% |
-| 控制周期 | 建议 1 kHz（示例 `main_example.c`） |
+| 驱动 | 2×L298N，PWM 20 kHz，最大占空比 **70%**（先测试防烧板） |
+| 控制周期 | **50 Hz（20 ms）** |
 
 ## 2. 当前接线表（实际装车时逐项打勾）
 
@@ -24,37 +24,39 @@
 | LF 编码器 A/B | PA0 / PA1（TIM2_CH1/CH2） | 编码器模式 |
 | LR 编码器 A/B | PB4 / PB5（TIM3_CH1/CH2） | **PB4=NJTRST，必须 SWD/关 JTAG** |
 | RF 编码器 A/B | PB6 / PB7（TIM4_CH1/CH2） | 编码器模式 |
-| RR 编码器 A/B | **PH10 / PH11（TIM5_CH1/CH2）** | 原 PA0/PA1 与 TIM2 冲突，已改 |
+| RR 编码器 A/B | **PE5 / PE6（TIM9_CH1/CH2）** | 已确认板子引出；TIM9 需在 CubeMX 选 Encoder Mode |
 | 左 L298N ENA | PA8（TIM1_CH1） | 20 kHz PWM |
 | 左 L298N IN1/IN2 | PB0 / PB1 | H 桥方向 |
 | 右 L298N ENA | PA9（TIM1_CH2） | 20 kHz PWM |
 | 右 L298N IN1/IN2 | PC0 / PC1 | H 桥方向 |
-| 左 L298N OUT1/OUT2 | LF + LR 并联 | **当前临时并控** |
-| 右 L298N OUT1/OUT2 | RF + RR 并联 | **当前临时并控** |
-| 急停 | **TBD** | 未给引脚/电平；代码有 `l298n_estop`/`l298n_brake` |
+| 左 L298N OUT1/OUT2 | LF（通道 A） | 四轮独立 |
+| 左 L298N OUT3/OUT4 | LR（通道 B） | ENB PC6、IN3 PD0、IN4 PD1 |
+| 右 L298N OUT1/OUT2 | RF（通道 A） | 四轮独立 |
+| 右 L298N OUT3/OUT4 | RR（通道 B） | ENB PC7、IN3 PD2、IN4 PD3 |
+| 急停 | 串口失联保护 | 无独立急停引脚；失联回调 `chassis_emergency_stop()`（短路制动） |
 
-### 当前接线的两个问题
+### 已确认的四轮独立接线
 
-1. **不是真正四轮麦轮**：同侧两电机并联、每片只用一路 H 桥，四轮不能独立分配速度；
-   代码 `CHASSIS_DRIVE_MODE=0` 只能把左右目标速度各自取平均，**无法横移/原地斜移**。
-2. **电流风险**：L298N 单桥标称 2 A；JGB37-520 堵转电流通常明显大于 2 A，
-   两电机并联更会翻倍。请实测堵转/运行电流；若超限，建议换 TB6612/DRV8871/BTS7960
-   或至少每片只用一路并加保险/限流，**不要长期堵转**。
+- 每片 L298N 用 A/B 两路，分别驱动同侧前后轮；
+- 代码默认 `CHASSIS_DRIVE_MODE=FOUR_WHEEL`；
+- 并控分支仅保留作临时回退，不再作为正常配置。
 
-### 推荐改法：四轮独立
+### 电流风险
 
-每片 L298N 的 A/B 两路分别驱动前后轮：
+L298N 单桥标称 2 A；JGB37-520 堵转电流可能超过 2 A。当前按 70% 占空比测试，
+仍建议实测堵转/运行电流；若动力不足或发热，换 TB6612/DRV8871/BTS7960，HAL 接口已抽象。
 
-| 左板 | 引脚建议 | 右板 | 引脚建议 |
+### 四轮独立引脚（已确认）
+
+| 左板 | 引脚 | 右板 | 引脚 |
 |---|---|---|---|
 | ENA → LF | PA8 (TIM1_CH1) | ENA → RF | PA9 (TIM1_CH2) |
 | IN1/IN2 → LF | PB0/PB1 | IN1/IN2 → RF | PC0/PC1 |
-| ENB → LR | PC6 (TIM8_CH1) TBD | ENB → RR | PC7 (TIM8_CH2) TBD |
-| IN3/IN4 → LR | PD0/PD1 TBD | IN3/IN4 → RR | PD2/PD3 TBD |
+| ENB → LR | PC6 (TIM8_CH1) | ENB → RR | PC7 (TIM8_CH2) |
+| IN3/IN4 → LR | PD0/PD1 | IN3/IN4 → RR | PD2/PD3 |
 
-> `PC6/PC7/PD0..PD3` 是**建议模板**，实际以板子可用引脚为准；改线后
-> `chassis_config.h` 的宏同步改，并切换 `CHASSIS_DRIVE_MODE_FOUR_WHEEL`。
-> 四轮独立后，`l298n_set_wheel_duties()` 才真正按 LF/RF/LR/RR 输出。
+> `l298n_set_wheel_duties()` 按 LF/RF/LR/RR 独立输出；改线后只改
+> `chassis_config.h` + CubeMX。
 
 ## 3. 急停/刹车语义（重要）
 
@@ -65,10 +67,9 @@ L298N 真值表：
 
 因此：
 
-- `l298n_estop()`：PWM=0、IN1=IN2=0 → 失能/滑行，作为**失联/故障安全**；
-- `l298n_brake()`：ENA=100% 高、IN1=IN2=0 → **短路制动**；
-- 用户原描述“ENA 拉低 + IN 低 = 短路制动”不准确；需要制动时用 `l298n_brake()`，
-  但请确认电机/驱动器能承受制动电流。
+- `l298n_estop()`：**短路制动**（ENA=100% 高、IN1=IN2=0），用于串口失联/急停；
+- `l298n_brake()`：同短路制动；
+- `l298n_disable()`：PWM=0、IN1=IN2=0 → 失能/滑行，仅维护用。
 
 ## 4. 编码器/里程计
 
@@ -79,8 +80,8 @@ L298N 真值表：
   有 IMU 时传 `yaw_measured` + `has_yaw=1`，用陀螺航向并只取轮速平移；
 - 编码器方向 `CHASSIS_ENC_*_SIGN` 在 `chassis_math.h`；实车前进时若某轮 ticks 减少，
   把对应符号改 -1，或对调黄绿线；
-- 四轮编码器 16 位计数（TIM2/3/4/5）在 1 kHz 下每周期最多约 37rpm×11880/60≈7330 counts/s
-  → 7 counts/ms，不会溢出 16 位；若控制周期更慢需检查。
+- 四轮编码器 16 位计数（TIM2/3/4/9）在 50 Hz 下每周期最多约 37rpm×11880/60≈7330 counts/s
+  → 约 147 counts/20 ms，不会溢出 16 位。
 
 ## 5. 文件
 
@@ -108,9 +109,13 @@ make run          # gcc，无需 STM32 HAL
 
 ## 7. 还需要确认/补充
 
-1. RR 编码器最终用 **PH10/PH11** 还是 **TIM9 PE5/PE6**；板子是否引出。
-2. PB4（TIM3_CH1）是否可放弃 JTAG、只用 SWD；否则换 TIM3 重映射或换定时器。
-3. 是否改四轮独立接线；若改，第二路 ENB/IN3/IN4 的最终引脚（当前 PC6/PC7/PD0..PD3 仅建议）。
-4. 急停输入引脚/有效电平、硬件看门狗、失联检测；控制周期最终值。
-5. 四轮编码器方向实测符号；IMU 型号/安装方向（用于 yaw）。
+1. RR 编码器最终 **TIM9 PE5/PE6**（已确认）；请在 CubeMX 确认 TIM9 Encoder Mode 可用；
+   若不可用，回退 TIM5 PH10/PH11。
+2. PB4（TIM3_CH1）：已确认只用 SWD/关闭 JTAG；实车调试器设置需保持。
+3. 四轮独立接线已确认：PC6/PD0/PD1 与 PC7/PD2/PD3；实车按表复核。
+4. 串口失联检测的协议/超时、硬件看门狗；控制周期已定 50 Hz。
+5. 四轮编码器方向实测符号；当前无 IMU，纯轮式里程计 yaw 误差需实测。
 6. JGB37-520 实测堵转/额定电流、电池电压/电流能力；L298N 是否满足。
+7. 轮心偏移当前按 0 处理；实车量准后改 `chassis_math.h`。
+8. 中央高地不可通过/坡道可通行；当前运动层未做路径规划，`CHASSIS_FIELD_LIMIT_ENABLE=0`。
+9. 串口失联协议/超时、硬件看门狗；急停由失联保护调用 `chassis_emergency_stop()`。

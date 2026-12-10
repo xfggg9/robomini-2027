@@ -10,9 +10,9 @@ from .kinematics import MecanumModel, WheelCommand
 
 @dataclass(frozen=True)
 class BodyLimits:
-    max_vx: float = 0.155
-    max_vy: float = 0.155
-    max_wz: float = 0.70
+    max_vx: float = 0.136
+    max_vy: float = 0.136
+    max_wz: float = 0.67
     max_accel: float = 0.40
     max_alpha: float = 2.00
     max_decel: float = 0.60

@@ -15,8 +15,9 @@ typedef struct {
 } Chassis;
 
 void chassis_init(Chassis *c);
-void chassis_emergency_stop(Chassis *c);
+void chassis_emergency_stop(Chassis *c); /* 短路制动，失联保护调用 */
 void chassis_brake(Chassis *c);
+void chassis_disable(Chassis *c); /* 滑行/维护 */
 /** 输入车体速度；内部限幅/加速度限制/轮级饱和后写 L298N。 */
 void chassis_set_body_velocity(Chassis *c, float vx, float vy, float wz, float dt);
 /** 读编码器并更新里程计；yaw 无陀螺时传 has_yaw=0。 */

@@ -108,4 +108,4 @@ print(cmd.wheel_linear_mps, cmd.duty)
 ## 7. STM32F407 底层实现
 
 同一套公式的 C 版本在 `../mcu/`：`mecanum.c/h`、`odometry.c/h`、`encoder.c/h`、
-`l298n.c/h`、`chassis_control.c/h`；引脚表、当前并控缺陷和四轮独立改法见 `../mcu/README.md`。
+`l298n.c/h`、`chassis_control.c/h`；引脚表、四轮独立接线见 `../mcu/README.md`。

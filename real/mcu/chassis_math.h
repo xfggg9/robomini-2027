@@ -22,7 +22,7 @@
 
 #define CHASSIS_NOMINAL_RPM          37.0f
 #define CHASSIS_TRANSMISSION_RATIO   1.0f   /* 轮转数/电机输出转数；输出轴直连 */
-#define CHASSIS_MAX_DUTY             0.80f  /* L298N 热/压降限制 */
+#define CHASSIS_MAX_DUTY             0.70f  /* L298N 先按 70% 测试，防止堵转烧板 */
 #define CHASSIS_PWM_FREQUENCY_HZ     20000.0f
 #define CHASSIS_ENCODER_COUNTS_PER_WHEEL_REV 11880.0f
 
@@ -36,6 +36,9 @@
 #define CHASSIS_MAX_ACCEL_MPS2       0.40f
 #define CHASSIS_MAX_ALPHA_RADPS2     2.00f
 #define CHASSIS_MAX_DECEL_MPS2       0.60f
+
+/* 50 Hz 控制周期；底层串口/遥控失联保护也按此周期检测 */
+#define CHASSIS_CONTROL_PERIOD_S     0.020f
 
 /* 编码器：左前/左后/右前/右后；正数=前进方向，具体由 config 的 sign 校准 */
 #define CHASSIS_ENC_LF_SIGN          (+1)
