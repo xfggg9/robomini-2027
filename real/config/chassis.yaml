@@ -4,13 +4,13 @@
 #   - 轮距/轴距：第一版装配_URDF/zip_037_ZhengCheZhuangPei.urdf
 #     DiPan_1 → LunMaDaZhiJia_3..6 的关节原点
 #   - 场地：docs/10 FLD-01（5000 × 4500 mm，护栏高 200 mm、厚 30 mm）
-#   - 电机：JGB37-520，12 V、37 r/min（用户提供；需确认 37 是输出转速还是减速比）
+#   - 电机：JGB37-520，12 V、输出 37 r/min、减速比 1:270、编码器 11 PPR
 # 仍未确认的参数见 real/chassis/README.md §5。
 
 chassis:
   geometry:
     # 车体坐标：x 前、y 左、z 上；URDF DiPan 为 x 前、z 横向、y 向下
-    wheel_radius_m: 0.040          # URDF 未导入麦轮网格，按用户要求暂用 80 mm
+    wheel_radius_m: 0.050          # 用户确认麦轮直径 100 mm（URDF 网格仍待补）
     half_wheelbase_m: 0.100        # x=±0.100 m → 轴距 0.200 m
     half_track_m: 0.103            # z=±0.103 m → 轮距 0.206 m
     wheel_order: ["LF", "RF", "LR", "RR"]
@@ -22,13 +22,13 @@ chassis:
   motor:
     nominal_rpm: 37.0              # 12 V 空载；实车需用编码器/转速计确认
     transmission_ratio: 1.0        # 轮转数/电机输出转数；直连=1，同步带需实测
-    max_duty: 0.90                 # L298N PWM 上限（按电源/电机温升整定）
-    encoder_counts_per_wheel_rev: null   # TBD：CPR×四倍频×减速比；未知禁止用 ticks 里程计
+    max_duty: 0.80                 # L298N PWM 上限（用户确认 80%）
+    encoder_counts_per_wheel_rev: 11880 # 11 PPR × 270 减速比 × 4 倍频
     encoder_signs: [1, 1, 1, 1]    # TBD：四轮编码器方向，实车校准
-    max_wheel_linear_mps: null     # 默认由 rpm/轮径/传动比计算
+    max_wheel_linear_mps: null     # 由 37 rpm、100 mm 轮、0.8 duty 计算 = 0.155 m/s
 
   limits:
-    max_vx_mps: 0.155              # 由 37 rpm、80 mm 轮估算
+    max_vx_mps: 0.155              # 由 37 rpm、100 mm 轮、80% duty 计算
     max_vy_mps: 0.155
     max_wz_radps: 0.70
     max_accel_mps2: 0.40
@@ -36,17 +36,32 @@ chassis:
     max_decel_mps2: 0.60
 
   field:
-    enabled: false                 # 中央高地/坡道未确认，默认不硬限位
+    enabled: false                 # 中央高地不可通过、坡道可通过；起点/坡道入口未给，默认不硬限位
     outer_length_m: 5.000
     outer_width_m: 4.500
     guardrail_height_m: 0.200
     guardrail_thickness_m: 0.030
     margin_m: 0.150
-    # 未在运动层编码：中央高地 2.800 × 2.293 m、平台高 100/200/300 mm、
-    # 缓坡 10°、坡道 30°；是否允许底盘上高地需机械/规则确认。
+    # 中央高地 2.800 × 2.293 m、平台高 100/200/300 mm、缓坡 10°、坡道 30° 均来自规则；
+    # 中央高地不可通过，坡道可通行；运动层暂只做外廓安全矩形，路径规划另行处理。
 
   driver:
-    # 一片 L298N 只有 2 路 H 桥；4 个麦轮电机需要 2 片（或换多路驱动）
+    # 当前实际接线（临时）：每片 L298N 只用通道 A，同侧两个电机并联
+    # 注意：这样无法独立控制四轮，不能做真正的麦轮横移；且两电机并联电流翻倍。
+    mode: "side_parallel"          # 推荐改为 "four_wheel_independent"
     board_count: 2
-    # TBD：主控型号、PWM 定时器/引脚、IN1/IN2、电机通道映射、急停/使能
-    pin_mapping: null
+    pwm_frequency_hz: 20000
+    max_duty: 0.80
+    left:
+      board: "L298N-left"
+      channel_a: {ena: "PA8 (TIM1_CH1)", in1: "PB0", in2: "PB1", motors: ["LF", "LR"]}
+      channel_b: {en: "PC6 (TIM8_CH1) TBD", in3: "PD0 TBD", in4: "PD1 TBD", motor: "LR"}
+    right:
+      board: "L298N-right"
+      channel_a: {ena: "PA9 (TIM1_CH2)", in1: "PC0", in2: "PC1", motors: ["RF", "RR"]}
+      channel_b: {en: "PC7 (TIM8_CH2) TBD", in3: "PD2 TBD", in4: "PD3 TBD", motor: "RR"}
+    encoder:
+      left_front: {timer: "TIM2", ch1: "PA0", ch2: "PA1", counts: 11880}
+      left_rear: {timer: "TIM3", ch1: "PB4 (NJTRST! 需 SWD)", ch2: "PB5", counts: 11880}
+      right_front: {timer: "TIM4", ch1: "PB6", ch2: "PB7", counts: 11880}
+      right_rear: {timer: "TIM5", ch1: "PH10 (替代冲突的 PA0)", ch2: "PH11", counts: 11880}

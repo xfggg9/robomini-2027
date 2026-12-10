@@ -14,7 +14,7 @@ def main() -> None:
     p.add_argument("--vx", type=float, default=0.10, help="前向 m/s")
     p.add_argument("--vy", type=float, default=0.0, help="左向 m/s")
     p.add_argument("--wz", type=float, default=0.0, help="逆时针 rad/s")
-    p.add_argument("--wheel-radius", type=float, default=0.040)
+    p.add_argument("--wheel-radius", type=float, default=0.050)
     p.add_argument("--rpm", type=float, default=37.0)
     p.add_argument("--wheelbase", type=float, default=0.200)
     p.add_argument("--track", type=float, default=0.206)

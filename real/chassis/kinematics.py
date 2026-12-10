@@ -51,7 +51,7 @@ def default_wheels() -> tuple[Wheel, Wheel, Wheel, Wheel]:
 
 @dataclass(frozen=True)
 class ChassisGeometry:
-    wheel_radius: float = 0.040
+    wheel_radius: float = 0.050
     half_wheelbase: float = 0.100
     half_track: float = 0.103
     layout: str = "X"

@@ -80,19 +80,19 @@ def test_saturation_is_equal_ratio_and_preserves_direction():
 
 def test_motor_rpm_and_duty():
     m = make_model(max_duty=1.0)
-    # 37 r/min、80 mm 轮：轮缘最大 37/60*pi*0.08
-    assert m.motor.max_wheel_linear == pytest.approx(37.0 / 60.0 * math.pi * 0.08)
+    # 37 r/min、100 mm 轮、80% duty：轮缘最大 37*0.8/60*pi*0.10
+    assert m.motor.max_wheel_linear == pytest.approx(37.0 / 60.0 * math.pi * 0.10)
     rpm = m.motor.wheel_linear_to_motor_rpm(0.10)
-    assert rpm == pytest.approx(0.10 / (math.pi * 0.08) * 60.0)
+    assert rpm == pytest.approx(0.10 / (math.pi * 0.10) * 60.0)
     assert m.motor.wheel_linear_to_duty(0.10) == pytest.approx(rpm / 37.0)
 
 
 def test_encoder_requires_calibration_and_converts():
     m = make_model(encoder_counts_per_wheel_rev=1320.0)
-    # 轮周长 pi*0.08，1320 counts/rev
+    # 轮周长 pi*0.10，1320 counts/rev
     travel = m.motor.counts_to_wheel_travel(1320.0, 0)
-    assert travel == pytest.approx(math.pi * 0.08)
-    counts = m.motor.wheel_travel_to_counts(math.pi * 0.08, 0)
+    assert travel == pytest.approx(math.pi * 0.10)
+    counts = m.motor.wheel_travel_to_counts(math.pi * 0.10, 0)
     assert counts == pytest.approx(1320.0)
     with pytest.raises(ValueError):
         make_model(encoder_counts_per_wheel_rev=None).motor.counts_to_wheel_travel(1.0)

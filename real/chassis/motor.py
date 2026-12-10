@@ -23,9 +23,9 @@ class MotorConfig:
     """电机/轮子标定参数。所有长度单位为 m、时间单位为 s。"""
 
     nominal_rpm: float = 37.0
-    wheel_radius: float = 0.040
+    wheel_radius: float = 0.050
     transmission_ratio: float = 1.0
-    max_duty: float = 0.90
+    max_duty: float = 0.80
     encoder_counts_per_wheel_rev: float | None = None
     encoder_signs: tuple[int, int, int, int] = (1, 1, 1, 1)
     max_wheel_linear_mps: float | None = None
