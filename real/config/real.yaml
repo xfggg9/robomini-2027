@@ -8,10 +8,10 @@ real_camera_node:
   ros__parameters:
     use_sim_time: false
     device: "/dev/video0"
-    width: 640
-    height: 480
-    fps: 30.0
-    fourcc: "MJPG"
+    width: 1280
+    height: 720
+    fps: 60.0
+    fourcc: "MJPG"         # OV9281 规格书默认 MJPG
     image_topic: "/camera/image_raw"
     info_topic: "/camera/camera_info"
     view_topic: "/vision/image_view"
@@ -23,13 +23,14 @@ real_camera_node:
     publish_view: false            # 真实画面直接窗口显示；关闭额外 image_view 转发以降低带宽
     window_name: "ROBOMINI real camera"
     stats_period: 1.0
-    hfov_deg: 60.0
+    hfov_deg: 50.0             # OV9281 + 4 mm 镜头（水平约 50°）
     frame_id: "real_camera"
 
 real_detector_node:
   ros__parameters:
     use_sim_time: false
-    side: "blue"
+    color_mode: "mono"          # OV9281 黑白：mono；旧彩色相机/HSV 算法：color
+    side: "blue"                 # color 模式使用；mono 模式忽略
     image_topic: "/camera/image_raw/compressed"
     image_compressed: true
     annotated_topic: "/vision/annotated"
@@ -37,20 +38,34 @@ real_detector_node:
     window_name: "ROBOMINI annotated"
     max_rate: 20.0
     stats_period: 1.0
-    #: 灯条检测参数（默认沿用仿真；真实灯光可按现场调整）
+
+    #: 黑白 OV9281 灰度灯条参数（到货后按真实画面整定；当前默认仅初值）
+    mono_threshold_mode: "otsu"  # otsu / fixed / adaptive
+    mono_threshold: 180          # 仅 fixed 模式
+    mono_invert: false           # false=亮灯条；打印/暗灯条改 true
+    mono_blur_kernel: 3
+    mono_clahe_clip_limit: 0.0
+    mono_clahe_grid: 8
+    mono_adaptive_block: 31
+    mono_adaptive_c: -5.0
+    mono_morph_kernel: 0
+    mono_morph_mode: "open"
+
+    #: 彩色 HSV 参数（仅 color_mode=color 使用；原算法保留）
+    #: 灯条检测参数（color/mono 共用几何部分；真实灯光可按现场调整）
     hsv_lower_blue: [90, 140, 100]   # 低照度/打印图片实测调低（发光灯条可再收紧）
     hsv_upper_blue: [130, 255, 255]
     hsv_lower_red: [0, 170, 170]
     hsv_upper_red: [10, 255, 255]
     hsv_lower_red2: [170, 170, 170]
     hsv_upper_red2: [180, 255, 255]
-    bar_area_min: 5
-    bar_area_max: 5000
+    bar_area_min: 5                # OV9281 1280×720 初值；到货后整定
+    bar_area_max: 20000            # 1280×720 初值；到货后整定
     bar_min_side: 1.5
-    bar_max_side: 80.0
+    bar_max_side: 120.0
     bar_max_aspect: 8.0
-    morph_kernel: 0                 # 打印图片灯条很细，3px 开运算会把灯条腐蚀掉
-    cluster_distance: 80.0
+    morph_kernel: 0                 # 彩色模式使用；mono 用 mono_morph_kernel
+    cluster_distance: 160.0         # 1280×720 初值；到货后整定
     pending_min_bars: 3
     active_min_bars: 2
     slot_lit_ratio_pending: 0.040
@@ -62,6 +77,7 @@ real_detector_node:
     hough_param1: 100.0
     hough_param2: 45.0
     slot_radius_frac: 0.45
+    hough_scale: 0.5               # 1280×720 先缩到 640×360 做 Hough，坐标自动还原
 
 image_view_node:
   ros__parameters:

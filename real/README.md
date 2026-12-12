@@ -87,3 +87,7 @@ STM32F407 底层控制/编码器/L298N 引脚模板见 `real/mcu/README.md`。
 ## 7. 外置摄像头
 
 内置摄像头切换为外置 USB 摄像头的选型、配置、驱动与传输协议说明见 `real/CAMERA.md`。
+
+## 8. 黑白相机改造
+
+OV9281 黑白相机、灰度灯条 mask、参考资料与待整定参数见 `real/MONO_VISION.md`。

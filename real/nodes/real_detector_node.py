@@ -19,7 +19,9 @@ from __future__ import annotations
 import itertools
 import math
 import os
+import sys
 import time
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -35,6 +37,11 @@ from robomini_vision.detector.detection import (
     hsv_mask,
 )
 from robomini_vision_interfaces.msg import RuneDetection
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+from real.mono_vision import MonoParams, mono_mask  # noqa: E402
 
 __all__ = ["RealDiskTracker", "RealDetectorNode", "main"]
 
@@ -53,7 +60,7 @@ class RealDiskTracker:
     def __init__(self, params: DetectorParams, ring_ratio: float = 2.5,
                  hub_min_frac: float = 0.03, hub_max_frac: float = 0.22,
                  hough_param1: float = 100.0, hough_param2: float = 45.0,
-                 slot_radius_frac: float = 0.45) -> None:
+                 slot_radius_frac: float = 0.45, hough_scale: float = 0.5) -> None:
         self.params = params
         self.ring_ratio = max(0.8, float(ring_ratio))
         self.hub_min_frac = max(0.01, float(hub_min_frac))
@@ -61,16 +68,27 @@ class RealDiskTracker:
         self.hough_param1 = float(hough_param1)
         self.hough_param2 = float(hough_param2)
         self.slot_radius_frac = max(0.1, float(slot_radius_frac))
+        self.hough_scale = min(1.0, max(0.25, float(hough_scale)))
         self._last = None          # (cx, cy, r)
         self._phase = 0.0
         self._lost = 0
 
     # ------------------------------------------------------------------ 圆检测
-    def _find_hub(self, bgr: np.ndarray):
+    def _hough_input(self, bgr: np.ndarray):
+        """1280×720 全图 Hough 很慢；默认缩到 0.5 再检测，坐标还原。"""
+        if self.hough_scale >= 0.999:
+            return bgr, 1.0
         h, w = bgr.shape[:2]
-        gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+        small = cv2.resize(bgr, (max(1, int(w * self.hough_scale)), max(1, int(h * self.hough_scale))),
+                           interpolation=cv2.INTER_AREA)
+        return small, 1.0 / self.hough_scale
+
+    def _find_hub(self, bgr: np.ndarray):
+        src, inv_scale = self._hough_input(bgr)
+        h, w = src.shape[:2]
+        gray = cv2.cvtColor(src, cv2.COLOR_BGR2GRAY)
         gray = cv2.medianBlur(gray, 5)
-        min_r = max(10, int(min(h, w) * self.hub_min_frac))
+        min_r = max(6, int(min(h, w) * self.hub_min_frac))
         max_r = max(min_r + 2, int(min(h, w) * self.hub_max_frac))
         circles = cv2.HoughCircles(
             gray, cv2.HOUGH_GRADIENT, dp=1.2, minDist=max(20, min_r),
@@ -100,6 +118,9 @@ class RealDiskTracker:
         if best is None:
             return None
         _, x, y, r = best
+        x = float(x) * inv_scale
+        y = float(y) * inv_scale
+        r = float(r) * inv_scale
         if self._last is not None:
             a = 0.5
             self._last = (
@@ -108,16 +129,17 @@ class RealDiskTracker:
                 a * r + (1 - a) * self._last[2],
             )
         else:
-            self._last = (float(x), float(y), float(r))
+            self._last = (x, y, r)
         return self._last
 
     # ------------------------------------------------------------------ 五靶板检测
     def _find_plates(self, bgr: np.ndarray):
         """尝试检测 5 个靶板圆并拟合盘心；失败返回 None。"""
-        h, w = bgr.shape[:2]
-        gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+        src, inv_scale = self._hough_input(bgr)
+        h, w = src.shape[:2]
+        gray = cv2.cvtColor(src, cv2.COLOR_BGR2GRAY)
         gray = cv2.medianBlur(gray, 5)
-        min_r = max(10, int(min(h, w) * 0.025))
+        min_r = max(6, int(min(h, w) * 0.025))
         max_r = max(min_r + 2, int(min(h, w) * 0.18))
         circles = cv2.HoughCircles(
             gray, cv2.HOUGH_GRADIENT, dp=1.2, minDist=max(15, min_r),
@@ -126,7 +148,8 @@ class RealDiskTracker:
         )
         if circles is None:
             return None
-        cands = [(int(x), int(y), int(r)) for x, y, r in np.round(circles[0]).astype(int).tolist()]
+        cands = [(int(round(x * inv_scale)), int(round(y * inv_scale)), int(round(r * inv_scale)))
+                 for x, y, r in np.round(circles[0]).astype(int).tolist()]
         cands = cands[:12]
         if len(cands) < 5:
             return None
@@ -158,12 +181,19 @@ class RealDiskTracker:
         return (cx, cy, ring_r), plates
 
     # ------------------------------------------------------------------ 单帧
-    def process(self, bgr: np.ndarray):
-        """返回 (annotated, states, pending, active_count, hub)。"""
+    def process(self, bgr: np.ndarray, mask: np.ndarray | None = None):
+        """返回 (annotated, states, pending, active_count, hub)。
+
+        ``mask`` 由节点按 color_mode 生成：彩色模式为 HSV，黑白模式为
+        ``mono_mask``；不传时保持原彩色算法行为。
+        """
         h, w = bgr.shape[:2]
+        if mask is not None and mask.shape[:2] != (h, w):
+            raise ValueError("mask 尺寸与图像不一致")
         plates = self._find_plates(bgr)
         hub = self._find_hub(bgr)
-        mask = hsv_mask(bgr, self.params.hsv_ranges(), self.params.morph_kernel)
+        if mask is None:
+            mask = hsv_mask(bgr, self.params.hsv_ranges(), self.params.morph_kernel)
         bars = find_bars(mask, self.params)
         clusters = sorted(cluster_bars(bars, self.params.cluster_distance),
                           key=lambda c: (c.count, c.area), reverse=True)
@@ -261,6 +291,7 @@ class RealDetectorNode(Node):
     def __init__(self) -> None:
         super().__init__("real_detector_node")
         # 输入/输出
+        self.declare_parameter("color_mode", "mono")  # mono: OV9281; color: 原 HSV
         self.declare_parameter("side", "blue")
         self.declare_parameter("image_topic", "/camera/image_raw/compressed")
         self.declare_parameter("image_compressed", True)
@@ -269,7 +300,18 @@ class RealDetectorNode(Node):
         self.declare_parameter("window_name", "ROBOMINI annotated")
         self.declare_parameter("max_rate", 20.0)
         self.declare_parameter("stats_period", 1.0)
-        # HSV / 灯条（与仿真一致的参数名）
+        #: 黑白相机灰度灯条参数（到货后按实车画面整定；unknown 不写死）
+        self.declare_parameter("mono_threshold_mode", "otsu")  # otsu/fixed/adaptive
+        self.declare_parameter("mono_threshold", 180)
+        self.declare_parameter("mono_invert", False)
+        self.declare_parameter("mono_blur_kernel", 3)
+        self.declare_parameter("mono_clahe_clip_limit", 0.0)
+        self.declare_parameter("mono_clahe_grid", 8)
+        self.declare_parameter("mono_adaptive_block", 31)
+        self.declare_parameter("mono_adaptive_c", -5.0)
+        self.declare_parameter("mono_morph_kernel", 0)
+        self.declare_parameter("mono_morph_mode", "open")
+        # HSV / 灯条（color 模式使用；mono 模式忽略颜色阈值）
         self.declare_parameter("hsv_lower_blue", [95, 170, 170])
         self.declare_parameter("hsv_upper_blue", [112, 255, 255])
         self.declare_parameter("hsv_lower_red", [0, 170, 170])
@@ -294,7 +336,11 @@ class RealDetectorNode(Node):
         self.declare_parameter("hough_param1", 100.0)
         self.declare_parameter("hough_param2", 45.0)
         self.declare_parameter("slot_radius_frac", 0.45)
+        self.declare_parameter("hough_scale", 0.5)  # 1280→640 再 Hough；TBD 可调
 
+        self.color_mode = str(self.get_parameter("color_mode").value).strip().lower()
+        if self.color_mode not in ("mono", "color"):
+            raise ValueError("color_mode 只能是 mono / color")
         self.side = str(self.get_parameter("side").value)
         self.image_compressed = bool(self.get_parameter("image_compressed").value)
         self.max_rate = max(0.0, float(self.get_parameter("max_rate").value))
@@ -319,6 +365,18 @@ class RealDetectorNode(Node):
             slot_lit_ratio_pending=float(self.get_parameter("slot_lit_ratio_pending").value),
             slot_lit_ratio_active=float(self.get_parameter("slot_lit_ratio_active").value),
         )
+        self.mono_params = MonoParams(
+            threshold_mode=str(self.get_parameter("mono_threshold_mode").value),
+            threshold=int(self.get_parameter("mono_threshold").value),
+            invert=bool(self.get_parameter("mono_invert").value),
+            blur_kernel=int(self.get_parameter("mono_blur_kernel").value),
+            clahe_clip_limit=float(self.get_parameter("mono_clahe_clip_limit").value),
+            clahe_grid=int(self.get_parameter("mono_clahe_grid").value),
+            adaptive_block=int(self.get_parameter("mono_adaptive_block").value),
+            adaptive_c=float(self.get_parameter("mono_adaptive_c").value),
+            morph_kernel=int(self.get_parameter("mono_morph_kernel").value),
+            morph_mode=str(self.get_parameter("mono_morph_mode").value),
+        )
         self.tracker = RealDiskTracker(
             self.params,
             ring_ratio=float(self.get_parameter("ring_ratio").value),
@@ -327,6 +385,7 @@ class RealDetectorNode(Node):
             hough_param1=float(self.get_parameter("hough_param1").value),
             hough_param2=float(self.get_parameter("hough_param2").value),
             slot_radius_frac=float(self.get_parameter("slot_radius_frac").value),
+            hough_scale=float(self.get_parameter("hough_scale").value),
         )
 
         qos = QoSProfile(depth=1, history=HistoryPolicy.KEEP_LAST, reliability=ReliabilityPolicy.BEST_EFFORT)
@@ -352,8 +411,8 @@ class RealDetectorNode(Node):
         self.create_timer(self.stats_period, self._stats)
         self.get_logger().info(
             f"real_detector_node: image={self.get_parameter('image_topic').value} "
-            f"compressed={self.image_compressed} display={self._display_ok} "
-            f"ring_ratio={self.get_parameter('ring_ratio').value}"
+            f"color_mode={self.color_mode} compressed={self.image_compressed} "
+            f"display={self._display_ok} ring_ratio={self.get_parameter('ring_ratio').value}"
         )
 
     def _lp(self, name):
@@ -382,7 +441,10 @@ class RealDetectorNode(Node):
         self._process(np.ascontiguousarray(bgr), msg.header)
 
     def _process(self, bgr, header) -> None:
-        annotated, states, pending, active, hub = self.tracker.process(bgr)
+        mask = None
+        if self.color_mode == "mono":
+            mask = mono_mask(bgr, self.mono_params)
+        annotated, states, pending, active, hub = self.tracker.process(bgr, mask=mask)
         self._frames += 1
         self._fps_frames += 1
         out = Image()
