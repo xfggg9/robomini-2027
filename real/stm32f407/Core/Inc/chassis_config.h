@@ -23,7 +23,7 @@
 #define CHASSIS_ENCODER_COUNTS_PER_REV 11880.0f/* 11 PPR × 270 × 4 */
 #define CHASSIS_CONTROL_HZ            50.0f
 #define CHASSIS_DT_S                  (1.0f / CHASSIS_CONTROL_HZ)
-#define CHASSIS_COMMAND_TIMEOUT_MS    200u
+#define CHASSIS_COMMAND_TIMEOUT_MS    100u
 #define CHASSIS_L298N_DEADBAND        0.01f
 
 #define CHASSIS_MAX_WHEEL_MPS \
@@ -41,7 +41,7 @@
 
 /* ---------------- PID 初值（TBD：实车整定，不是最终值） ---------------- */
 #define CHASSIS_PID_KP                3.0f
-#define CHASSIS_PID_KI                15.0f
+#define CHASSIS_PID_KI                10.0f
 #define CHASSIS_PID_KD                0.0f
 #define CHASSIS_PID_INTEGRAL_LIMIT    0.70f
 

@@ -39,7 +39,9 @@
 | `Core/Src/main.c` | `Chassis_Init()` 接入（USER CODE 2） |
 | `Core/Src/tim.c` | TIM1 PWM、TIM2/3/4/8 编码器、TIM6 50 Hz 配置 |
 | `Core/Src/gpio.c` | 8 路方向 GPIO（PB0/1/2/12、PC0/1/2/3） |
-| `Core/Src/stm32f4xx_it.c` | TIM6 IRQ 入口 |
+| `Core/Src/stm32f4xx_it.c` | TIM6 IRQ 入口、USART2 IRQ |
+| `Core/Src/uart_protocol.c` | USART2 PA2/PA3、9600 行协议、MV/S/P/V |
+| `Core/Inc/uart_protocol.h` | 串口 API/`huart2` |
 
 ## 3. 重要修正（原 CubeMX 生成代码与最终引脚不一致）
 
@@ -49,7 +51,7 @@
 4. `.ioc` 的 `functionlistsort` 原残留 `TIM5`，已校正为 TIM4/TIM8；
 5. PB4 是 NJTRST，只使用 SWD；
 6. **PA11=TIM1_CH4 与 USB OTG FS 复用**：当前未启用 USB；以后启用 USB 时需改 PWM 通道/引脚；
-7. 原 CubeMX 未配置 UART/遥控输入：`Chassis_SetBodyVelocity()` 目前是待接入 API，还没有串口帧解析。
+7. **UART 已在用户代码中直接初始化**（USART2 PA2/PA3，9600 8N1），不是由 CubeMX 生成的 `usart.c`；如果以后重新生成 CubeMX，需在 GUI 里补 USART2 配置，否则会被覆盖。
 
 ## 4. 控制算法
 
@@ -67,9 +69,28 @@
 - PWM 上限 **70%**（`CHASSIS_MAX_DUTY`）；
 - 编码器方向 `CHASSIS_ENC_*_SIGN` 实车标定；
 - 无 IMU：yaw 由四轮正解积分；里程计 `Chassis_GetPose()`；
-- 命令超时 200 ms / 急停：**短路制动**（ENA/ENB 高、IN1=IN2=0）。
+- 命令超时 **100 ms** / 急停：**短路制动**（ENA/ENB 高、IN1=IN2=0）；
+- 速度环：**每轮 PI（Kp=3.0, Ki=10.0, Kd=0.0，初值 TBD）** + 积分限幅/抗饱和；
+- 无 IMU：yaw 由四轮正解积分，会漂移。
 
-## 5. 构建
+## 5. 串口协议与接线（当前实现）
+
+- 物理层：**USART2，PA2=TX，PA3=RX，9600 8N1**；
+- 对端：HC-05 经典蓝牙 SPP 或 USB-TTL；
+  - HC-05 TX → PA3，HC-05 RX → PA2，GND 共地；
+  - USB-TTL 同样交叉 TX/RX、共地；
+  - 3.3 V 逻辑优先（PA2/PA3 为 5V  tolerant，但 HC-05 RX 不要直接 5V）；
+- 行协议：`命令,参数...\n`，ASCII；
+- 已实现：
+  - `V` → `RC-CAR V1.0`
+  - `P` → `PONG`
+  - `MV,<vx>,<vy>,<wz_mrad>[,<ms>]` → `OK MV`
+  - `S` → `OK STOP`（短路制动）
+- `MV` 单位：vx/vy = mm/s，wz = mrad/s；上位机按 **20–50 Hz** 发送；
+- 松开按键：上位机必须发 `MV,0,0,0` 或 `S`；若没有，固件 100 ms 超时自动短路制动；
+- 当前没有物理急停按键；只需串口/无线链路 + 上述超时即可满足“松手即停”。
+
+## 6. 构建
 
 ```bash
 cd real/stm32f407
@@ -80,10 +101,10 @@ cmake --build --preset Debug -j4
 
 需要 `arm-none-eabi-gcc`、cmake、ninja。
 
-## 6. 待确认/待接入
+## 7. 待确认/待接入
 
-- 串口/遥控协议、波特率、帧格式、失联超时回调（当前只提供 API）；
-- PID 初值仅 TBD，必须实车整定；
+- PID 需实车整定（当前 3/10/0 只是初值）；
+- 串口/遥控协议已经实现 `MV/S/V/P`，但需要你用上位机按该 ASCII 行协议联调；
 - L298N 电流/温升、70% 占空比是否足够；
 - 编码器方向符号；
 - 轮心偏移当前按 0；

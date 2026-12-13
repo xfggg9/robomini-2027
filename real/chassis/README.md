@@ -176,3 +176,23 @@ print(cmd.wheel_linear_mps, cmd.duty)
 - `TIM6_DAC_IRQHandler` → `HAL_TIM_PeriodElapsedCallback` → `Chassis` 50 Hz 控制；
 - 急停/失联：短路制动（ENA=100% 高、IN1=IN2=0）；
 - 当前未配置 UART/遥控接收：`Chassis_SetBodyVelocity()` 是待接入的控指令入口。
+
+## 10. 串口遥控与松手停车
+
+- 当前 STM32 工程已实现 **USART2 PA2=TX / PA3=RX，9600 8N1** ASCII 行协议；
+- 支持 `V`、`P`、`MV,<vx>,<vy>,<wz_mrad>[,<ms>]`、`S`；
+- 上位机 20–50 Hz 发送 `MV`；松手时发 `MV,0,0,0` 或 `S`；
+- 若没有收到新命令，固件 **100 ms 超时**自动短路制动；
+- 不需要物理急停按键；需要串口/蓝牙链路、共地和上述超时；
+- 当前未实现协议 v1 的 `M/W/F/B/L/R`，上位机请使用 `MV`。
+
+详细接线/协议见 `../stm32f407/README.md` §5 与 `../stm32f407/Core/Src/uart_protocol.c`。
+
+## 11. PID 方案参考（2026-12 检索）
+
+- RM 官方/生态底盘普遍采用**轮速闭环 PID/PI**，逆解后再做轮速控制；本实现采用每轮 PI + 积分抗饱和，Kd 默认 0，避免 50 Hz 编码器差分噪声。
+- 可借鉴：
+  - RoboRTS-Firmware `components/algorithm/mecanum.c`：麦轮逆解/正解、里程计；
+  - 官方 C 板 `17.chassis_task/application/chassis_task.c`：底盘任务/速度环；
+  - `rm-controls/rm_chassis_controllers`：ROS 侧底盘速度控制结构。
+- 未检索到可直接套用的“固定 Kp/Ki/Kd”官方参数；不同电机/减速箱/负载差异大，必须实车整定。当前 `CHASSIS_PID_KP=3.0, KI=10.0, KD=0.0` 只是初始经验值。

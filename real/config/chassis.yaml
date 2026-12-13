@@ -66,3 +66,22 @@ chassis:
       right_front: {timer: "TIM4", ch1: "PB6", ch2: "PB7", counts: 11880}
       right_rear: {timer: "TIM8", ch1: "PC6", ch2: "PC7", counts: 11880}
     control: {timer: "TIM6", isr: "50 Hz", source: "Core/Src/chassis_control.c"}
+
+  # STM32 USART2 串口遥控（当前工程已实现；不由本 YAML 加载）
+  uart:
+    instance: "USART2"
+    tx: "PA2"
+    rx: "PA3"
+    baud: 9600
+    format: "8N1"
+    protocol: "ASCII 行协议 V/P/MV/S"
+    command_rate_hz: 20
+    command_timeout_ms: 100
+    release_action: "上位机发 MV,0,0,0 或 S；否则超时短路制动"
+
+  pid:
+    # 初值，TBD；需要实车按轮速响应整定
+    kp: 3.0
+    ki: 10.0
+    kd: 0.0
+    integral_limit_duty: 0.70
