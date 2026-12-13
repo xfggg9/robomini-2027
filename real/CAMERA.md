@@ -1,7 +1,24 @@
-# 现实路径摄像头选型与切换（内置 → 外置）
+# 现实路径摄像头选型与切换（OV9281 黑白）
 
-当前 `real/nodes/real_camera_node.py` 用 OpenCV `VideoCapture` 读 V4L2 摄像头，
-默认 `/dev/video0`；外置摄像头只需换设备号/分辨率/帧率/格式，不需要改检测算法。
+**当前已完成切换：**
+
+- 设备：`/dev/video2`（UVC，系统名 `LRCP V720P`，传感器按 OV9281 黑白使用）
+- 采集：1280×720 @ 60 fps、**MJPG**（相机实际支持 120 fps）
+- 镜头：4 mm，水平 FOV 约 50°
+- 检测：`real_detector_node.py` 只使用**灰度灯条**，不再使用 HSV/color 双模式
+- 当前实机 v4l2 设置（可调）：
+  ```bash
+  v4l2-ctl -d /dev/video2 --set-ctrl=auto_exposure=1
+  v4l2-ctl -d /dev/video2 --set-ctrl=exposure_time_absolute=50
+  v4l2-ctl -d /dev/video2 --set-ctrl=gain=48
+  v4l2-ctl -d /dev/video2 --set-ctrl=white_balance_automatic=0
+  v4l2-ctl -d /dev/video2 --set-ctrl=white_balance_temperature=4600
+  ```
+  这些是当前室内场景初值；到现场需按曝光/反光重新整定。
+
+> 设备重插后 video 编号可能变化；可用
+> `/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0`
+> 固定，或先 `v4l2-ctl --list-devices` 确认。
 
 ## 1. 推荐档位与关键规格
 
@@ -18,7 +35,7 @@
 - **USB 3.0** 优先（USB2 跑 720p60 通常只能 MJPG，1080p60 带宽不够）；
 - **全局快门（global shutter）优先**；预算有限时 60 fps + 短曝光 rolling shutter 也可用；
 - **手动曝光/增益/白平衡/对焦锁定**；自动曝光会在灯条明暗变化时抖动；
-- 彩色、FOV 约 **60°–90°**，避免鱼眼畸变；靶子在 0.5–2 m 时 6 mm 左右镜头较合适；
+- 当前使用 **4 mm 镜头，水平 FOV 约 50°**；OV9281 为黑白传感器；
 - 支持 **MJPG 或 YUYV/NV12** 输出，帧率稳定、延迟低；
 - 抗闪烁 50 Hz（国内灯光），曝光时间尽量 ≤ 1/100 s（旋转靶再短）。
 
@@ -63,7 +80,7 @@ real_camera_node:
 3. **曝光/白平衡**：当前节点只设置分辨率/帧率/FOURCC；建议先用 `v4l2-ctl` 固定：
    ```bash
    v4l2-ctl -d /dev/video2 --set-ctrl=auto_exposure=1
-   v4l2-ctl -d /dev/video2 --set-ctrl=exposure_time_absolute=100
+   v4l2-ctl -d /dev/video2 --set-ctrl=exposure_time_absolute=50
    v4l2-ctl -d /dev/video2 --set-ctrl=white_balance_automatic=0
    ```
    具体控件名以 `v4l2-ctl --list-ctrls` 为准；不同 UVC 相机支持项不同。
@@ -75,8 +92,8 @@ real_camera_node:
    sudo apt install v4l-utils
    ```
    用户需在 `video` 组；相机不要被浏览器/会议软件占用。
-6. **检测参数**：外置相机视场/曝光变化后，`real.yaml` 的 HSV/面积/Hough 参数可能需要重新整定；
-   当前低照度参数面向打印图片，明亮 LED 场景应收紧。
+6. **检测参数**：外置黑白相机视场/曝光变化后，`real.yaml` 的 `mono_*`、面积、聚类、Hough 参数需要重新整定；
+   当前参数是 OV9281/1280×720 初值，不是最终标定。
 
 ## 4. 什么是“摄像头传输协议”（通俗解释）
 
@@ -97,9 +114,9 @@ real_camera_node:
 如果换成 **GigE Vision / USB3 Vision / CSI / 厂商私有协议** 的工业相机，就相当于对方说方言：
 需要厂商 SDK/驱动，OpenCV 不能直接 `VideoCapture`，代码要改采集层——当前阶段不建议。
 
-## 5. 推荐结论
+## 5. 当前结论
 
-- 买/借一个 **USB3 UVC、1280×720@60、全局快门优先、支持手动曝光/白平衡** 的彩色相机；
-- 先用 `v4l2-ctl` 固定曝光/白平衡，再按 `real/config/real.yaml` 改设备号和 720p60；
-- 不需要额外驱动；需要关注 USB 带宽、MJPG/YUYV 格式和缓冲延迟；
-- 换相机后重新检查 `real_detector_node` 的 HSV/面积/Hough 参数。
+- 已完成 **OV9281 黑白 UVC + 1280×720@60 + 4 mm/50°** 的接入；
+- 当前不需要额外驱动，`v4l2-ctl` 只用于整定曝光/增益/白平衡；
+- 检测已改为灰度灯条；不再需要彩色/双模式；
+- 现场需要重调 `mono_*`、bar 面积/聚类、`hough_scale` 等参数。

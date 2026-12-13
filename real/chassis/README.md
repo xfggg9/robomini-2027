@@ -1,6 +1,6 @@
 # 现实路径 · 四轮麦轮运动算法
 
-本目录是**纯算法内核**（不依赖 ROS/GPIO），实车 HAL/引脚接线在 `real/nodes` 或下位机工程里接入。
+本目录是**纯算法内核**（不依赖 ROS/GPIO）；最终 STM32 工程见 `../stm32f407/`，实车引脚表也在那里。
 所有改动只在 `real` 分支。
 
 ## 1. 坐标与几何（来自 URDF）
@@ -92,8 +92,7 @@ print(cmd.wheel_linear_mps, cmd.duty)
 
 ### 仍需实车确认（详见 §8）
 
-1. TIM9 Encoder Mode 是否可用（不可用回退 TIM5 PH10/PH11）；
-2. 四轮编码器实际方向符号；
+1. 四轮编码器实际方向符号（TIM2/3/4/8 已配置为硬件四倍频）；
 3. 串口/遥控失联协议、超时与硬件看门狗；
 4. L298N 实测电流/温升与电池压降；
 5. 有效轮径、轮心偏移、装车后的车体原点；
@@ -116,7 +115,7 @@ print(cmd.wheel_linear_mps, cmd.duty)
 ## 7. STM32F407 底层实现
 
 同一套公式的 C 版本在 `../mcu/`：`mecanum.c/h`、`odometry.c/h`、`encoder.c/h`、
-`l298n.c/h`、`chassis_control.c/h`；引脚表、四轮独立接线见 `../mcu/README.md`。
+最终 STM32 完整工程、引脚表和构建说明见 `../stm32f407/README.md`。
 
 
 ## 8. 待定项与当前假设（后续修改清单）
@@ -125,7 +124,7 @@ print(cmd.wheel_linear_mps, cmd.duty)
 
 | 编号 | 待定项 | 当前处理 | 影响 |
 |---|---|---|---|
-| TBD-01 | TIM9_CH1/CH2 PE5/PE6 是否支持 Encoder Mode | 代码已按 TIM9 写；CubeMX 需确认 | 若 CubeMX 无 TIM9 Encoder Mode，改用 TIM5 PH10/PH11 |
+| TBD-01 | TIM8 编码器 PC6/PC7（已确认） | 已按 CubeMX TIM8 配置 | 实车复核 TIM8 编码器模式/引脚 |
 | TBD-02 | PB4(TIM3_CH1) 与 JTAG 的冲突 | 已确认只用 SWD/关闭 JTAG | 调试器设置需保持；否则 LR 编码器不可用 |
 | TBD-03 | 四轮编码器方向 | `CHASSIS_ENC_*_SIGN` 暂全 +1 | 前进时某轮 ticks 减少，改 -1 或对调黄绿线 |
 | TBD-04 | 串口/遥控失联协议、超时、看门狗 | 只提供 `chassis_emergency_stop()` 接口 | 需在 UART 超时回调调用；否则失联不会自动制动 |
@@ -145,6 +144,35 @@ print(cmd.wheel_linear_mps, cmd.duty)
 5. 37 r/min 为输出轴空载转速，直接驱动轮，传动比 1.0。
 6. 11880 counts/轮转为准确值，四倍频无丢计数。
 7. 最大占空比 70%，控制周期 50 Hz；无 IMU。
-8. 两片 L298N 均按四轮独立接线，A/B 通道分别驱动同侧前/后轮。
+8. 两片 L298N 均按四轮独立接线：左 LF/LR、右 RF/RR，PWM 全部为 TIM1 CH1..CH4。
 9. 场地运动层只考虑外廓安全矩形，不建模中央高地/坡道路径。
 10. 串口/遥控帧格式与失联超时尚未提供；当前仅保留安全接口。
+
+## 9. 最终 STM32F407 接线（实际装车逐项核对）
+
+完整工程与构建说明见 [`../stm32f407/README.md`](../stm32f407/README.md)。
+
+### PWM（TIM1，20 kHz，最大 70%）
+
+| 轮 | PWM | 方向 IN1 | 方向 IN2 |
+|---|---|---|---|
+| LF 左前 | PA8 / TIM1_CH1 | PB0 | PB1 |
+| LR 左后 | PA9 / TIM1_CH2 | PB2 | PB12 |
+| RF 右前 | PA10 / TIM1_CH3 | PC0 | PC1 |
+| RR 右后 | PA11 / TIM1_CH4 | PC2 | PC3 |
+
+### 编码器（硬件四倍频，11880 counts/轮转）
+
+| 轮 | 定时器 | A/B |
+|---|---|---|
+| LF | TIM2 | PA0 / PA1 |
+| LR | TIM3 | PB4 / PB5（PB4=NJTRST，必须 SWD） |
+| RF | TIM4 | PB6 / PB7 |
+| RR | TIM8 | PC6 / PC7 |
+
+### 控制周期
+
+- TIM6：50 Hz（PSC=8399、ARR=199 @ 84 MHz 定时器时钟）；
+- `TIM6_DAC_IRQHandler` → `HAL_TIM_PeriodElapsedCallback` → `Chassis` 50 Hz 控制；
+- 急停/失联：短路制动（ENA=100% 高、IN1=IN2=0）；
+- 当前未配置 UART/遥控接收：`Chassis_SetBodyVelocity()` 是待接入的控指令入口。

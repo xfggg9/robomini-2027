@@ -8,13 +8,14 @@
 | 本改造前 `real` 分支 HEAD | **`f93234b`**（视觉+麦轮+文档） |
 | 回退用 tag | `real-vision-original-dd0e0c2` / `real-vision-baseline-f93234b` |
 
-原算法提交完整保留，没有 amend/rewrite；本次改造是新的 commit，彩色 HSV 路径仍保留，
-可通过 `color_mode: "color"` 切回。
+原算法提交完整保留，没有 amend/rewrite；本次改造是新的 commit。
+当前 real 分支**只保留 OV9281 黑白模式**，不再提供 color/mono 双模式；原彩色实现仅保留在旧提交/回退 tag 中。
 
 ## 1. 目标与硬件
 
 - 相机：**OV9281 黑白**，全局快门，USB（UVC），4 mm 镜头，水平 FOV 约 **50°**；
-- 分辨率/帧率初值：1280×720 @ 60 fps，MJPG；
+- 实机设备：当前 `/dev/video2`（LRCP V720P UVC，1280×720 支持 120 fps，MJPG）；
+- 采集配置：1280×720 @ 60 fps，MJPG；Hough 降到 0.5 倍；
 - 不再区分红/蓝方，只利用亮条数量（4=pending / 2=active）、几何、时序；
 - 5 靶板 Hough / 二维跟随沿用原算法；仅灯条 mask 从 HSV 改为灰度。
 
@@ -54,8 +55,8 @@
 
 ### 修改 `real/nodes/real_detector_node.py`
 
-- 新增 `color_mode: mono | color`（当前默认 mono；color 保留原 HSV 算法）；
-- `RealDiskTracker.process(bgr, mask=None)` 支持外部 mask；不传时保持原 HSV 行为；
+- 当前 real 节点只构造 `mono_mask`，`RealDiskTracker.process(bgr, mask)` 使用外部灰度 mask；
+  旧彩色 HSV 代码只在旧提交/tag 中，不参与当前运行；
 - mono 模式：`mono_mask` → `find_bars`/`cluster_bars` → 原五靶板/槽位/二维跟随；
 - 1280×720 全图 Hough 较慢，新增 `hough_scale=0.5`：先缩到 640×360 做 Hough，再按比例还原；
   在旧内置相机 1280×720 上实测检测约 2.8 fps → 约 12 fps（具体以实车为准）；
@@ -66,14 +67,14 @@
 ### 修改 `real/config/real.yaml`
 
 - 相机：1280×720@60、MJPG、`hfov_deg=50`（OV9281+4 mm）；
-- `color_mode: "mono"`；
+- 相机 device/分辨率/帧率/FOV 改为当前 OV9281；
 - 新增 `mono_*` 参数；
-- 保留原 `hsv_*` 参数，`color_mode=color` 时继续使用；
+- 不再保留 `hsv_*`/`color_mode` 配置，real 分支只做黑白；
 - 灯条面积/聚类参数按 1280×720 给出初值并标注“到货后整定”。
 
 ### 保留/未改
 
-- 原彩色 HSV 算法在 `color_mode=color` 下仍然可用；
+- 原彩色 HSV 算法仅保留在旧提交/tag；当前 real 运行路径不加载它；
 - 仿真路径 `vision/`、`midterm`/`main` 未改；
 - 未改 5 靶板拟合、二维跟随、标注/话题结构。
 
@@ -82,7 +83,7 @@
 | 文件 | 影响 |
 |---|---|
 | `real/mono_vision.py` | 新增灰度 mask |
-| `real/nodes/real_detector_node.py` | 增加 mono 模式；彩色路径保留 |
+| `real/nodes/real_detector_node.py` | 改为 OV9281 单模式；原彩色路径不在当前分支运行 |
 | `real/config/real.yaml` | 相机/黑白参数；默认 mono |
 | `real/tests/test_mono_vision.py` | 灰度 mask host 测试 |
 | `real/MONO_VISION.md` | 本说明 |
@@ -91,7 +92,7 @@
 
 ## 5. 后续待确认/整定参数
 
-- 到货后确认 `v4l2-ctl --list-formats-ext` 的 MJPG/YUYV、1280×720@60/120 实际支持；
+- 已确认 `/dev/video2` 的 MJPG/1280×720@120/1280×800@120；当前配置 60 fps；
 - `mono_threshold_mode` 选 Otsu/fixed/adaptive；`mono_threshold` 只在 fixed 用；
 - `mono_blur_kernel`、`mono_clahe_*`、`mono_morph_*`；
 - `bar_area_min/max`、`bar_min_side/max_side`、`bar_max_aspect`、`cluster_distance`；

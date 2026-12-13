@@ -34,7 +34,6 @@ from robomini_vision.detector.detection import (
     DetectorParams,
     cluster_bars,
     find_bars,
-    hsv_mask,
 )
 from robomini_vision_interfaces.msg import RuneDetection
 
@@ -181,19 +180,17 @@ class RealDiskTracker:
         return (cx, cy, ring_r), plates
 
     # ------------------------------------------------------------------ 单帧
-    def process(self, bgr: np.ndarray, mask: np.ndarray | None = None):
+    def process(self, bgr: np.ndarray, mask: np.ndarray):
         """返回 (annotated, states, pending, active_count, hub)。
 
-        ``mask`` 由节点按 color_mode 生成：彩色模式为 HSV，黑白模式为
-        ``mono_mask``；不传时保持原彩色算法行为。
+        当前 real 分支只支持 OV9281 黑白：``mask`` 必须由
+        ``real.mono_vision.mono_mask`` 生成。原彩色算法保留在旧提交中。
         """
         h, w = bgr.shape[:2]
-        if mask is not None and mask.shape[:2] != (h, w):
+        if mask.shape[:2] != (h, w):
             raise ValueError("mask 尺寸与图像不一致")
         plates = self._find_plates(bgr)
         hub = self._find_hub(bgr)
-        if mask is None:
-            mask = hsv_mask(bgr, self.params.hsv_ranges(), self.params.morph_kernel)
         bars = find_bars(mask, self.params)
         clusters = sorted(cluster_bars(bars, self.params.cluster_distance),
                           key=lambda c: (c.count, c.area), reverse=True)
@@ -291,8 +288,6 @@ class RealDetectorNode(Node):
     def __init__(self) -> None:
         super().__init__("real_detector_node")
         # 输入/输出
-        self.declare_parameter("color_mode", "mono")  # mono: OV9281; color: 原 HSV
-        self.declare_parameter("side", "blue")
         self.declare_parameter("image_topic", "/camera/image_raw/compressed")
         self.declare_parameter("image_compressed", True)
         self.declare_parameter("annotated_topic", "/vision/annotated")
@@ -300,7 +295,7 @@ class RealDetectorNode(Node):
         self.declare_parameter("window_name", "ROBOMINI annotated")
         self.declare_parameter("max_rate", 20.0)
         self.declare_parameter("stats_period", 1.0)
-        #: 黑白相机灰度灯条参数（到货后按实车画面整定；unknown 不写死）
+        #: OV9281 黑白相机灰度灯条参数（到货后按实车画面整定）
         self.declare_parameter("mono_threshold_mode", "otsu")  # otsu/fixed/adaptive
         self.declare_parameter("mono_threshold", 180)
         self.declare_parameter("mono_invert", False)
@@ -311,19 +306,11 @@ class RealDetectorNode(Node):
         self.declare_parameter("mono_adaptive_c", -5.0)
         self.declare_parameter("mono_morph_kernel", 0)
         self.declare_parameter("mono_morph_mode", "open")
-        # HSV / 灯条（color 模式使用；mono 模式忽略颜色阈值）
-        self.declare_parameter("hsv_lower_blue", [95, 170, 170])
-        self.declare_parameter("hsv_upper_blue", [112, 255, 255])
-        self.declare_parameter("hsv_lower_red", [0, 170, 170])
-        self.declare_parameter("hsv_upper_red", [10, 255, 255])
-        self.declare_parameter("hsv_lower_red2", [170, 170, 170])
-        self.declare_parameter("hsv_upper_red2", [180, 255, 255])
         self.declare_parameter("bar_area_min", 25)
         self.declare_parameter("bar_area_max", 20000)
         self.declare_parameter("bar_min_side", 2.5)
         self.declare_parameter("bar_max_side", 120.0)
         self.declare_parameter("bar_max_aspect", 8.0)
-        self.declare_parameter("morph_kernel", 3)
         self.declare_parameter("cluster_distance", 100.0)
         self.declare_parameter("pending_min_bars", 3)
         self.declare_parameter("active_min_bars", 2)
@@ -338,10 +325,6 @@ class RealDetectorNode(Node):
         self.declare_parameter("slot_radius_frac", 0.45)
         self.declare_parameter("hough_scale", 0.5)  # 1280→640 再 Hough；TBD 可调
 
-        self.color_mode = str(self.get_parameter("color_mode").value).strip().lower()
-        if self.color_mode not in ("mono", "color"):
-            raise ValueError("color_mode 只能是 mono / color")
-        self.side = str(self.get_parameter("side").value)
         self.image_compressed = bool(self.get_parameter("image_compressed").value)
         self.max_rate = max(0.0, float(self.get_parameter("max_rate").value))
         self.stats_period = max(0.2, float(self.get_parameter("stats_period").value))
@@ -349,16 +332,11 @@ class RealDetectorNode(Node):
         self.window_name = str(self.get_parameter("window_name").value)
 
         self.params = DetectorParams(
-            side=self.side,
-            hsv_lower_blue=self._lp("hsv_lower_blue"), hsv_upper_blue=self._lp("hsv_upper_blue"),
-            hsv_lower_red=self._lp("hsv_lower_red"), hsv_upper_red=self._lp("hsv_upper_red"),
-            hsv_lower_red2=self._lp("hsv_lower_red2"), hsv_upper_red2=self._lp("hsv_upper_red2"),
             bar_area_min=int(self.get_parameter("bar_area_min").value),
             bar_area_max=int(self.get_parameter("bar_area_max").value),
             bar_min_side=float(self.get_parameter("bar_min_side").value),
             bar_max_side=float(self.get_parameter("bar_max_side").value),
             bar_max_aspect=float(self.get_parameter("bar_max_aspect").value),
-            morph_kernel=int(self.get_parameter("morph_kernel").value),
             cluster_distance=float(self.get_parameter("cluster_distance").value),
             pending_min_bars=int(self.get_parameter("pending_min_bars").value),
             active_min_bars=int(self.get_parameter("active_min_bars").value),
@@ -411,12 +389,9 @@ class RealDetectorNode(Node):
         self.create_timer(self.stats_period, self._stats)
         self.get_logger().info(
             f"real_detector_node: image={self.get_parameter('image_topic').value} "
-            f"color_mode={self.color_mode} compressed={self.image_compressed} "
+            f"mono=OV9281 compressed={self.image_compressed} "
             f"display={self._display_ok} ring_ratio={self.get_parameter('ring_ratio').value}"
         )
-
-    def _lp(self, name):
-        return [int(v) for v in list(self.get_parameter(name).value)]
 
     def _throttle(self) -> bool:
         t = time.time()
@@ -441,10 +416,8 @@ class RealDetectorNode(Node):
         self._process(np.ascontiguousarray(bgr), msg.header)
 
     def _process(self, bgr, header) -> None:
-        mask = None
-        if self.color_mode == "mono":
-            mask = mono_mask(bgr, self.mono_params)
-        annotated, states, pending, active, hub = self.tracker.process(bgr, mask=mask)
+        mask = mono_mask(bgr, self.mono_params)
+        annotated, states, pending, active, hub = self.tracker.process(bgr, mask)
         self._frames += 1
         self._fps_frames += 1
         out = Image()

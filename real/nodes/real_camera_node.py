@@ -2,7 +2,7 @@
 
 职责
 ----
-* 用 OpenCV ``VideoCapture`` 打开电脑摄像头（默认 ``/dev/video0``）；
+* 用 OpenCV ``VideoCapture`` 打开外置 OV9281 UVC 相机（默认 ``/dev/video2``）；
 * 按配置分辨率/帧率采集，发布：
 
   - ``/camera/image_raw``（``sensor_msgs/Image``，bgr8，wall-clock 时间戳）
@@ -48,7 +48,7 @@ class RealCameraNode(Node):
     def __init__(self) -> None:
         super().__init__("real_camera_node")
 
-        self.declare_parameter("device", "/dev/video0")
+        self.declare_parameter("device", "/dev/video2")
         self.declare_parameter("width", 640)
         self.declare_parameter("height", 480)
         self.declare_parameter("fps", 30.0)
@@ -58,7 +58,7 @@ class RealCameraNode(Node):
         self.declare_parameter("view_topic", "/vision/image_view")
         self.declare_parameter("display", True)
         self.declare_parameter("publish_view", True)  # 是否额外发布 /vision/image_view（通常关掉以降低带宽）
-        self.declare_parameter("publish_raw", True)  # 是否发布未压缩 /camera/image_raw（640×480 高带宽，现实路径默认关）
+        self.declare_parameter("publish_raw", True)  # 是否发布未压缩 /camera/image_raw（1280×720 高带宽，现实路径默认关）
         self.declare_parameter("publish_compressed", False)  # 是否发布 JPEG 压缩流（现实路径默认开，检测用）
         self.declare_parameter("compressed_topic", "/camera/image_raw/compressed")
         self.declare_parameter("jpeg_quality", 80)
@@ -66,6 +66,7 @@ class RealCameraNode(Node):
         self.declare_parameter("stats_period", 1.0)
         self.declare_parameter("hfov_deg", 60.0)
         self.declare_parameter("frame_id", "real_camera")
+        self.declare_parameter("buffer_size", 1)
 
         self.device = str(self.get_parameter("device").value)
         self.width = int(self.get_parameter("width").value)
@@ -76,6 +77,7 @@ class RealCameraNode(Node):
         self.stats_period = max(0.2, float(self.get_parameter("stats_period").value))
         self.hfov_deg = float(self.get_parameter("hfov_deg").value)
         self.frame_id = str(self.get_parameter("frame_id").value)
+        self.buffer_size = max(1, int(self.get_parameter("buffer_size").value))
         self.display_requested = bool(self.get_parameter("display").value)
         self.publish_view = bool(self.get_parameter("publish_view").value)
         self.publish_raw = bool(self.get_parameter("publish_raw").value)
@@ -135,6 +137,7 @@ class RealCameraNode(Node):
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, float(self.width))
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, float(self.height))
             cap.set(cv2.CAP_PROP_FPS, float(self.fps))
+            cap.set(cv2.CAP_PROP_BUFFERSIZE, float(self.buffer_size))
             ok, frame = cap.read()
             if not ok or frame is None:
                 cap.release()

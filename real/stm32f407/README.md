@@ -1,0 +1,91 @@
+# STM32F407 麦轮控制工程（CubeMX 生成 + 用户代码）
+
+本目录是 `/home/xfg/stmrobomini/robomini` 的源码副本，可直接用 CMake 构建。
+实际烧录工程仍以 `/home/xfg/stmrobomini/robomini` 为准；两边同步修改。
+
+## 1. 最终引脚表（已按用户确认）
+
+### 四路 PWM（TIM1，20 kHz）
+
+| 轮 | PWM | TIM1 通道 | 方向 IN1 | 方向 IN2 |
+|---|---|---|---|---|
+| LF 左前 | PA8 | CH1 | PB0 | PB1 |
+| LR 左后 | PA9 | CH2 | PB2 | PB12 |
+| RF 右前 | PA10 | CH3 | PC0 | PC1 |
+| RR 右后 | PA11 | CH4 | PC2 | PC3 |
+
+### 四路编码器（硬件四倍频，11880 counts/轮转）
+
+| 轮 | 定时器 | 引脚 |
+|---|---|---|
+| LF | TIM2 | PA0 / PA1 |
+| LR | TIM3 | PB4 / PB5（PB4=NJTRST，必须 SWD/关闭 JTAG） |
+| RF | TIM4 | PB6 / PB7 |
+| RR | TIM8 | PC6 / PC7 |
+
+### 控制周期
+
+- TIM6：PSC=8399、ARR=199，APB1 定时器 84 MHz → **50 Hz**；
+- 中断：`TIM6_DAC_IRQHandler` → `HAL_TIM_IRQHandler(&htim6)` →
+  `HAL_TIM_PeriodElapsedCallback` → 50 Hz 控制体（`Core/Src/chassis_control.c`）。
+
+## 2. 代码结构
+
+| 文件 | 作用 |
+|---|---|
+| `Core/Inc/chassis_config.h` | 几何/电机/编码器常量、PID 初值、引脚宏 |
+| `Core/Inc/chassis_control.h` | 控制/里程计 API |
+| `Core/Src/chassis_control.c` | 编码器读取、逆解、轮级饱和、50 Hz PID、L298N、里程计、TIM6 回调 |
+| `Core/Src/main.c` | `Chassis_Init()` 接入（USER CODE 2） |
+| `Core/Src/tim.c` | TIM1 PWM、TIM2/3/4/8 编码器、TIM6 50 Hz 配置 |
+| `Core/Src/gpio.c` | 8 路方向 GPIO（PB0/1/2/12、PC0/1/2/3） |
+| `Core/Src/stm32f4xx_it.c` | TIM6 IRQ 入口 |
+
+## 3. 重要修正（原 CubeMX 生成代码与最终引脚不一致）
+
+1. **TIM3 原生成 PA6/PA7，已改 PB4/PB5**；
+2. **TIM4 原生成 PD12/PD13，已改 PB6/PB7**；
+3. **编码器模式原为 TI1（x2），已改 TI12（x4）**，否则 11880 counts/rev 会差一倍；
+4. `.ioc` 的 `functionlistsort` 原残留 `TIM5`，已校正为 TIM4/TIM8；
+5. PB4 是 NJTRST，只使用 SWD；
+6. **PA11=TIM1_CH4 与 USB OTG FS 复用**：当前未启用 USB；以后启用 USB 时需改 PWM 通道/引脚；
+7. 原 CubeMX 未配置 UART/遥控输入：`Chassis_SetBodyVelocity()` 目前是待接入 API，还没有串口帧解析。
+
+## 4. 控制算法
+
+- 车体速度 → 四轮：
+  ```
+  v_LF = vx - vy - k*wz
+  v_RF = vx + vy + k*wz
+  v_LR = vx + vy - k*wz
+  v_RR = vx - vy + k*wz
+  k = 0.203 m
+  ```
+- 轮速超限：四轮**同比例缩放**；
+- 轮速反馈：编码器计数差 / 11880 × π×0.1 / 0.02 s；
+- 每轮独立 PID → 有符号 duty；
+- PWM 上限 **70%**（`CHASSIS_MAX_DUTY`）；
+- 编码器方向 `CHASSIS_ENC_*_SIGN` 实车标定；
+- 无 IMU：yaw 由四轮正解积分；里程计 `Chassis_GetPose()`；
+- 命令超时 200 ms / 急停：**短路制动**（ENA/ENB 高、IN1=IN2=0）。
+
+## 5. 构建
+
+```bash
+cd real/stm32f407
+cmake --preset Debug
+cmake --build --preset Debug -j4
+# 产物 build/Debug/robomini.elf
+```
+
+需要 `arm-none-eabi-gcc`、cmake、ninja。
+
+## 6. 待确认/待接入
+
+- 串口/遥控协议、波特率、帧格式、失联超时回调（当前只提供 API）；
+- PID 初值仅 TBD，必须实车整定；
+- L298N 电流/温升、70% 占空比是否足够；
+- 编码器方向符号；
+- 轮心偏移当前按 0；
+- PA11/ USB 复用、PB4 JTAG 约束；
+- 板子实际丝印与接线复核。

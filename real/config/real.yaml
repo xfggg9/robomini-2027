@@ -1,17 +1,17 @@
 # 现实相机路径配置（真实环境，不启动仿真/云台/发射）
 #
-# 设备/分辨率以本机实测为准；默认 /dev/video0 640×480@30（可用 tools/run_real.sh 覆盖）。
+# 设备/分辨率以本机实测为准；当前默认 /dev/video2、1280×720@60、MJPG（OV9281 黑白）。
 # 外置 UVC 摄像头：先用 `v4l2-ctl --list-devices` 找 capture 节点（常见 /dev/video2），
 # 再改 device/width/height/fps/fourcc；选型与协议说明见 real/CAMERA.md。
 
 real_camera_node:
   ros__parameters:
     use_sim_time: false
-    device: "/dev/video0"
+    device: "/dev/video2"        # 当前外置 LRCP V720P/OV9281；重插后可用 /dev/v4l/by-id 固定
     width: 1280
     height: 720
-    fps: 60.0
-    fourcc: "MJPG"         # OV9281 规格书默认 MJPG
+    fps: 60.0                # 相机实际支持 120 fps；检测端 max_rate 20
+    fourcc: "MJPG"         # OV9281 当前仅枚举 MJPG
     image_topic: "/camera/image_raw"
     info_topic: "/camera/camera_info"
     view_topic: "/vision/image_view"
@@ -25,12 +25,11 @@ real_camera_node:
     stats_period: 1.0
     hfov_deg: 50.0             # OV9281 + 4 mm 镜头（水平约 50°）
     frame_id: "real_camera"
+    buffer_size: 1              # 降低 USB 采集缓冲延迟；部分 UVC 后端忽略此属性
 
 real_detector_node:
   ros__parameters:
     use_sim_time: false
-    color_mode: "mono"          # OV9281 黑白：mono；旧彩色相机/HSV 算法：color
-    side: "blue"                 # color 模式使用；mono 模式忽略
     image_topic: "/camera/image_raw/compressed"
     image_compressed: true
     annotated_topic: "/vision/annotated"
@@ -51,20 +50,12 @@ real_detector_node:
     mono_morph_kernel: 0
     mono_morph_mode: "open"
 
-    #: 彩色 HSV 参数（仅 color_mode=color 使用；原算法保留）
-    #: 灯条检测参数（color/mono 共用几何部分；真实灯光可按现场调整）
-    hsv_lower_blue: [90, 140, 100]   # 低照度/打印图片实测调低（发光灯条可再收紧）
-    hsv_upper_blue: [130, 255, 255]
-    hsv_lower_red: [0, 170, 170]
-    hsv_upper_red: [10, 255, 255]
-    hsv_lower_red2: [170, 170, 170]
-    hsv_upper_red2: [180, 255, 255]
+    #: 灯条几何/聚类参数（黑白灰度 mask 后的轮廓；到货后整定）
     bar_area_min: 5                # OV9281 1280×720 初值；到货后整定
     bar_area_max: 20000            # 1280×720 初值；到货后整定
     bar_min_side: 1.5
     bar_max_side: 120.0
     bar_max_aspect: 8.0
-    morph_kernel: 0                 # 彩色模式使用；mono 用 mono_morph_kernel
     cluster_distance: 160.0         # 1280×720 初值；到货后整定
     pending_min_bars: 3
     active_min_bars: 2

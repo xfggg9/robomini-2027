@@ -46,23 +46,23 @@ chassis:
     # 中央高地不可通过，坡道可通行；运动层暂只做外廓安全矩形，路径规划另行处理。
 
   driver:
-    # 当前实际接线（临时）：每片 L298N 只用通道 A，同侧两个电机并联
-    # 注意：这样无法独立控制四轮，不能做真正的麦轮横移；且两电机并联电流翻倍。
-    mode: "four_wheel_independent" # 已确认改为四轮独立
+    # 最终四轮独立接线（2 片 L298N；每片 A/B 两路各驱动一个轮）
+    mode: "four_wheel_independent"
     board_count: 2
     pwm_frequency_hz: 20000
-    control_period_ms: 20          # 50 Hz
+    control_period_ms: 20          # TIM6 50 Hz
     max_duty: 0.70
     left:
       board: "L298N-left"
-      channel_a: {ena: "PA8 (TIM1_CH1)", in1: "PB0", in2: "PB1", motors: ["LF", "LR"]}
-      channel_b: {en: "PC6 (TIM8_CH1)", in3: "PD0", in4: "PD1", motor: "LR"}
+      lf: {pwm: "PA8 (TIM1_CH1)", in1: "PB0", in2: "PB1"}
+      lr: {pwm: "PA9 (TIM1_CH2)", in1: "PB2", in2: "PB12"}
     right:
       board: "L298N-right"
-      channel_a: {ena: "PA9 (TIM1_CH2)", in1: "PC0", in2: "PC1", motors: ["RF", "RR"]}
-      channel_b: {en: "PC7 (TIM8_CH2)", in3: "PD2", in4: "PD3", motor: "RR"}
+      rf: {pwm: "PA10 (TIM1_CH3)", in1: "PC0", in2: "PC1"}
+      rr: {pwm: "PA11 (TIM1_CH4)", in1: "PC2", in2: "PC3"}
     encoder:
       left_front: {timer: "TIM2", ch1: "PA0", ch2: "PA1", counts: 11880}
       left_rear: {timer: "TIM3", ch1: "PB4 (NJTRST! 需 SWD)", ch2: "PB5", counts: 11880}
       right_front: {timer: "TIM4", ch1: "PB6", ch2: "PB7", counts: 11880}
-      right_rear: {timer: "TIM9", ch1: "PE5", ch2: "PE6", counts: 11880}
+      right_rear: {timer: "TIM8", ch1: "PC6", ch2: "PC7", counts: 11880}
+    control: {timer: "TIM6", isr: "50 Hz", source: "Core/Src/chassis_control.c"}
