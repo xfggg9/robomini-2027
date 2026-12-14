@@ -1,4 +1,4 @@
-/** @file uart_protocol.h  上位机/遥控 ASCII 行协议（USART2 PA2/PA3, 9600 8N1）。 */
+/** @file uart_protocol.h  v2 帧协议（USART2 PA2/PA3, 9600 8N1；$LEN,PAYLOAD*CRC8）。 */
 #ifndef UART_PROTOCOL_H
 #define UART_PROTOCOL_H
 

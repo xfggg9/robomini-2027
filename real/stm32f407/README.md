@@ -2,6 +2,7 @@
 
 本目录是 `/home/xfg/stmrobomini/robomini` 的源码副本，可直接用 CMake 构建。
 实际烧录工程仍以 `/home/xfg/stmrobomini/robomini` 为准；两边同步修改。
+现成固件见本目录 `firmware/`；硬件安装/测试步骤见 `硬件安装与实车测试说明.md`。
 
 ## 1. 最终引脚表（已按用户确认）
 
@@ -73,22 +74,30 @@
 - 速度环：**每轮 PI（Kp=3.0, Ki=10.0, Kd=0.0，初值 TBD）** + 积分限幅/抗饱和；
 - 无 IMU：yaw 由四轮正解积分，会漂移。
 
-## 5. 串口协议与接线（当前实现）
+## 5. 串口协议与接线（v2 定稿）
 
-- 物理层：**USART2，PA2=TX，PA3=RX，9600 8N1**；
-- 对端：HC-05 经典蓝牙 SPP 或 USB-TTL；
-  - HC-05 TX → PA3，HC-05 RX → PA2，GND 共地；
-  - USB-TTL 同样交叉 TX/RX、共地；
-  - 3.3 V 逻辑优先（PA2/PA3 为 5V  tolerant，但 HC-05 RX 不要直接 5V）；
-- 行协议：`命令,参数...\n`，ASCII；
-- 已实现：
-  - `V` → `RC-CAR V1.0`
+- 物理层：**USART2，PA2=TX，PA3=RX，9600 8N1**，3.3 V TTL，无流控；
+- 电平：HC-05 逻辑 3.3 V；USB-TTL 请跳线到 **3.3 V**；若只有 5 V TTL，TX→PA3 用 1k/2k 分压、PA2→RX 用 3.3 V 电平转换（PA2/PA3 本身 5 V tolerant，但 HC-05 RX 不是）；
+- 连接：HC-05/USB-TTL 的 TX→PA3，RX←PA2，GND 共地；
+- 帧格式（推荐，且回复也带帧）：
+  ```text
+  $<LEN>,<PAYLOAD>*<CRC8HEX>\r\n
+  ```
+  - `$` 帧头；
+  - `LEN` = PAYLOAD 的 ASCII 字节数（十进制，1..64）；
+  - `PAYLOAD` = 大写 ASCII `CMD[,arg...]`，不含 `*`/CR/LF；
+  - `CRC8` = CRC-8/CCITT（poly 0x07，init 0x00），只覆盖 PAYLOAD，2 位大写十六进制；
+  - 示例：`$10,MV,136,0,0*9F`、`$1,S*BE`、`$1,V*A5`、`$17,W,200,200,200,200*3D`。
+- 命令（v2 统一约定）：
+  - `V` → `RC-CAR V2.0`
   - `P` → `PONG`
-  - `MV,<vx>,<vy>,<wz_mrad>[,<ms>]` → `OK MV`
   - `S` → `OK STOP`（短路制动）
-- `MV` 单位：vx/vy = mm/s，wz = mrad/s；上位机按 **20–50 Hz** 发送；
-- 松开按键：上位机必须发 `MV,0,0,0` 或 `S`；若没有，固件 100 ms 超时自动短路制动；
-- 当前没有物理急停按键；只需串口/无线链路 + 上述超时即可满足“松手即停”。
+  - `MV,<vx>,<vy>,<wz_mrad>` → `OK MV`（vx/vy mm/s，wz mrad/s；**无 ms 字段**）
+  - `W,<wFL>,<wFR>,<wRL>,<wRR>` → `OK W`（-1000..1000；**统一轮序 FL,FR,RL,RR**）
+- **W 轮序冲突已统一**：旧协议文档中 `1=LF,2=LR,3=RF,4=RR` 已废弃；v2 一律 `FL,FR,RL,RR`，与 `mecanum_ik.h`、固件数组一致。
+- v2 不支持旧 `M/F/B/L/R`；`MV` 命令 **20–50 Hz** 持续发送，松手发 `MV,0,0,0` 或 `S`；100 ms 无命令固件自动短路制动。
+- 兼容：无 `$` 的旧行仍可临时解析，但回复为无帧格式；最终上位机请用 v2 帧。
+- 主机测试脚本：`tools/uart_control.py`（需 `pyserial`）。
 
 ## 6. 构建
 
