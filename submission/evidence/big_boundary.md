@@ -27,4 +27,4 @@
 | max a / min ω | 1.045 | 1.884 | 是 | 5 | 6 | 8.9 | 83% |
 | max a / max ω | 1.045 | 2.000 | 是 | 5 | 5 | 8.2 | 100% |
 
-[json] /home/xfg/robomini-2027/submission/raw/big_boundary5/big_boundary.json
+[json] 原始采集路径 `/home/xfg/robomini-2027/submission/raw/big_boundary5/big_boundary.json`（大体积 raw 中间数据已清理；本文件保留结果摘要）

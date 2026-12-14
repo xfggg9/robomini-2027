@@ -1,16 +1,16 @@
 # ROBOMINI 2027 · 机甲杯校队仓库
 
 华南理工大学「机甲杯」校级比赛队伍仓库，覆盖机械 / 电控 / 算法三方向。
-本期（2026-11-19 ~ 2026-12-20）算法组交付**仿真自动打靶 + 现实相机路径（②）**；手动车、下位机轮臂与实车云台/发射从 2027-01 起开发。
+本期（2026-11-19 ~ 2026-12-20）算法组交付**仿真自动打靶 + 现实相机路径（②）**；`real` 分支另外包含 OV9281 黑白视觉与 **STM32F407 麦轮手动底盘**（PWM/编码器/速度 PI/UART 遥控/松手停车）。机械臂、实车云台/发射仍属后续工作。
 
-> 中期考核代码在 **`midterm` 分支**；现实环境算法在 **`real` 分支**（目录 `real/`，只做真实相机+检测，不启动云台/发射）。`main` 保持实车基线，2027-01 起在 `main` 迭代实车完整版。
+> 中期仿真代码在 **`midterm` 分支**；现实环境算法与麦轮底盘在 **`real` 分支**（目录 `real/`；视觉只做真实相机+检测，底层见 `real/stm32f407/`，不启动云台/发射）。`main` 保留初始实车基线。
 
 - 赛项背景、规则约束与模块规格： [`docs/00-算法组任务书.md`](docs/00-算法组任务书.md)
 - 全部数值（尺寸 / 阈值 / 频率 / 评分）： [`docs/10-参数总表.md`](docs/10-参数总表.md)
 - 话题 / 消息 / 开火语义 / 真值隔离： [`docs/20-接口协议.md`](docs/20-接口协议.md)
 - 提交材料与证据清单： [`docs/40-中期考核提交清单.md`](docs/40-中期考核提交清单.md)
 - 双路径运行（现实相机 / 仿真）： [`docs/46-双路径运行说明.md`](docs/46-双路径运行说明.md)
-- 下位机轮臂暂缓说明： [`docs/45-下位机算法暂缓说明.md`](docs/45-下位机算法暂缓说明.md)
+- 下位机历史说明： [`docs/45-下位机算法暂缓说明.md`](docs/45-下位机算法暂缓说明.md)（当前麦轮实现见 `real/stm32f407/`）
 - 分支 / 提交 / 评审规范： [`docs/41-开发与评审规范.md`](docs/41-开发与评审规范.md)
 
 ## Quickstart
@@ -34,7 +34,7 @@ cd sim/robomini_sim && bash scripts/build.sh && cd ../..
 tools/build_all.sh
 
 # 5a) 现实相机 ②：真实画面 + 检测（不启动仿真/云台/发射）
-CAMERA_DEVICE=/dev/video0 tools/run_real.sh
+tools/run_real.sh                         # 默认 /dev/video2；可用 CAMERA_DEVICE 覆盖
 
 # 5b) 仿真 ①③④：一键仿真 + 视觉三节点 + 录制证据（Ctrl-C 结束）
 tools/run_demo.sh
@@ -61,8 +61,8 @@ python3 tools/eval/eval_run.py --duration <秒数> --out evidence/eval/<名称>
 │   ├── robomini_vision_interfaces/   # RuneDetection / AimStatus
 │   ├── robomini_vision/              # 节点与算法模块（camera/detector/solver/...）
 │   └── robomini_vision_bringup/      # launch 与 config/sim.yaml
-├── real/                # 现实相机路径（真实画面+检测；不启云台/发射）
-├── firmware/            # STM32F407（下位机轮臂暂缓，见 docs/45）
+├── real/                # OV9281 视觉 + 麦轮 Python 算法 + STM32F407 工程/固件
+├── firmware/            # 仅历史说明；真实底盘工程在 real/stm32f407/
 ├── sim/                 # robomini_sim submodule + 部署说明
 ├── tools/               # setup_env / build_all / run_sim / run_algo / run_demo / run_real / record / eval
 ├── tests/ datasets/     # 单测 / 仿真在环用例；Git LFS 样本与录包
@@ -86,8 +86,9 @@ python3 tools/eval/eval_run.py --duration <秒数> --out evidence/eval/<名称>
 
 | 项 | 约定 |
 |---|---|
-| 稳定分支 | `main`：可演示 / 可提交 / 可复现，禁止直接 push |
-| 仿真分支 | `midterm`：仿真环境特供（依赖 `robomini_sim`），**不合并 `main`**；S8 后打 tag `midterm-20261220`。实车版 2027-01 起在 `main` 迭代 |
+| 稳定分支 | `main`：初始基线；当前现实/底盘在 `real` |
+| 仿真分支 | `midterm`：仿真环境特供（依赖 `robomini_sim`），**不合并 `main`** |
+| 现实分支 | `real`：OV9281 视觉、麦轮底盘与 STM32 固件；本轮修改均在此分支 |
 | 功能分支 | `feat/<模块>-<简述>`，从 `midterm` 切出，PR 合回 |
 | 提交规范 | Conventional Commits（`feat:` / `fix:` / `params:` / `docs:` / `test:` …） |
 | 参数变更 | 单独 `params: <编号> <摘要>`，先改 `docs/10` 再改配置 |

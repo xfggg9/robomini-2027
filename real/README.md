@@ -66,7 +66,7 @@ python3 -c "import cv2; c=cv2.VideoCapture(0); print(c.isOpened(), c.get(3), c.g
   只用于真实画面标注，**不参与云台/发射控制**。
 - 二维跟随只用图像平面信息，不保证真实 3D 位姿/尺寸精度；若后续需要真实位姿，需要另做相机标定与靶面几何。
 - `real/control_disabled/` 仅说明：分支中保留的云台/发射算法**不提供现实入口、不启动**。
-- 现实环境的视频由你自行运行并录制，仓库/提交包不包含现实环境录像。
+- 现实环境的视频由你自行运行并录制；提交包已包含 `submission/videos/04_现实相机识别.mp4` 作为示例，仓库不保存源视频。
 
 ## 5. 与仿真路径的关系
 
@@ -80,7 +80,7 @@ python3 -c "import cv2; c=cv2.VideoCapture(0); print(c.isOpened(), c.get(3), c.g
 ## 6. 麦轮运动算法
 
 见 `real/chassis/README.md`；纯 Python 内核（`real/chassis/`）+ host 测试 `real/tests/test_chassis.py`，
-不依赖 ROS/GPIO。参数在 `real/config/chassis.yaml`；实车 HAL、L298N 引脚和编码器 CPR 待确认。
+不依赖 ROS/GPIO。参数在 `real/config/chassis.yaml`；实车 HAL、L298N 引脚和编码器 CPR 已写入 STM32 工程（方向/电流仍需实车确认）。
 
 STM32F407 完整控制工程、最终引脚与构建说明见 `real/stm32f407/README.md`。
 

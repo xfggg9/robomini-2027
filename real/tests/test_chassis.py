@@ -1,4 +1,4 @@
-"""麦轮运动学/电机换算/里程计/场地边界 host 测试（不需要 ROS/GPIO）。"""
+"""麦轮运动学/电机换算/里程计/控制器 host 测试（不需要 ROS/GPIO）。"""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import math
 import pytest
 
 from real.chassis.controller import BodyLimits, ChassisController
-from real.chassis.field import FieldLimits
 from real.chassis.hal import DryRunDriver, L298NChannel
 from real.chassis.kinematics import ChassisGeometry, MecanumModel, WHEEL_NAMES
 from real.chassis.motor import MotorConfig
@@ -119,19 +118,6 @@ def test_odometry_uses_measured_yaw():
     od = Odometry(m.geometry, m.motor, Pose2D(1.0, 2.0, 0.0))
     od.update_from_wheel_travel((0.1, 0.1, 0.1, 0.1), dt=1.0, yaw_measured=math.pi / 2)
     assert od.pose.yaw == pytest.approx(math.pi / 2)
-
-
-def test_field_safety_rectangle():
-    f = FieldLimits(margin_m=0.15)
-    assert f.half_x == pytest.approx(2.335)
-    assert f.half_y == pytest.approx(2.085)
-    assert f.contains(0.0, 0.0)
-    assert not f.contains(2.34, 0.0)
-    # 默认 disabled 不限制
-    assert f.clamp_step(2.33, 0.0, 0.2, 0.0) == pytest.approx((0.2, 0.0))
-    fe = FieldLimits(margin_m=0.15, enabled=True)
-    dx, dy = fe.clamp_step(2.33, 0.0, 0.2, 0.0)
-    assert 2.33 + dx == pytest.approx(fe.half_x)
 
 
 def test_controller_accel_and_zero():

@@ -4,7 +4,7 @@
 只保留「效果实现必需」内容：
   * 代码：vision/ 源码、real/（现实相机路径）、tools/、tests/、sim 官方仿真源码（随包附带，离线可复现）
   * 文档：技术文档、考官版使用说明、仓库访问说明、README、参数总表、接口协议、测试报告
-  * 素材：视频（01/02/03）、标注图、evidence 采集日志与评测输出
+  * 素材：视频（01/02/03/04）、标注图、evidence 采集日志与评测输出
   * 排除：任务书/提交清单/开发规范等计划文档、.git、构建产物、raw 采集目录
 
 用法（仓库根目录执行）::
@@ -94,8 +94,8 @@ def write_version_info(path: str) -> None:
         "",
         "环境基线: Ubuntu 24.04 / ROS 2 Jazzy / Gazebo Harmonic 8.15.0 / Python 3.12 / OpenCV 4.6",
         "",
-        "说明: `midterm` 为仿真提交分支；现实相机/真实环境算法在 `real` 分支的 `real/` 目录；",
-        "      实车完整版 2027-01 起在 `main` 上迭代。",
+        "说明: `midterm` 为仿真提交分支；OV9281 视觉、麦轮底盘与 STM32 固件在 `real` 分支；",
+        "      `real/stm32f407/` 含可烧录固件与硬件安装/测试说明。",
     ]
     with open(path, "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")

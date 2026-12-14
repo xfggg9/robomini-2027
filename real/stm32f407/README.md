@@ -41,7 +41,7 @@
 | `Core/Src/tim.c` | TIM1 PWM、TIM2/3/4/8 编码器、TIM6 50 Hz 配置 |
 | `Core/Src/gpio.c` | 8 路方向 GPIO（PB0/1/2/12、PC0/1/2/3） |
 | `Core/Src/stm32f4xx_it.c` | TIM6 IRQ 入口、USART2 IRQ |
-| `Core/Src/uart_protocol.c` | USART2 PA2/PA3、9600 行协议、MV/S/P/V |
+| `Core/Src/uart_protocol.c` | USART2 PA2/PA3、9600、v2 帧协议、MV/W/S/P/V |
 | `Core/Inc/uart_protocol.h` | 串口 API/`huart2` |
 
 ## 3. 重要修正（原 CubeMX 生成代码与最终引脚不一致）
@@ -113,7 +113,7 @@ cmake --build --preset Debug -j4
 ## 7. 待确认/待接入
 
 - PID 需实车整定（当前 3/10/0 只是初值）；
-- 串口/遥控协议已经实现 `MV/S/V/P`，但需要你用上位机按该 ASCII 行协议联调；
+- 串口协议 v2 已实现 `MV/W/S/V/P`，需要用上位机按帧协议联调；
 - L298N 电流/温升、70% 占空比是否足够；
 - 编码器方向符号；
 - 轮心偏移当前按 0；

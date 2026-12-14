@@ -12,7 +12,7 @@
 现实路径只启动：
 
 ```text
-real/nodes/real_camera_node.py  →  detector_node（检测）
+real/nodes/real_camera_node.py  →  real_detector_node.py（检测）
 ```
 
 不启动 `aimer_node`，因此不会产生 `/vision_to_gimbal`，也不会开火。

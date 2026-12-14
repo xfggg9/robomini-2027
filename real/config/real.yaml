@@ -69,11 +69,3 @@ real_detector_node:
     hough_param2: 45.0
     slot_radius_frac: 0.45
     hough_scale: 0.5               # 1280×720 先缩到 640×360 做 Hough，坐标自动还原
-
-image_view_node:
-  ros__parameters:
-    use_sim_time: false
-    topic: "/vision/annotated"
-    window_name: "ROBOMINI annotated"
-    display: true
-    stats_period: 1.0

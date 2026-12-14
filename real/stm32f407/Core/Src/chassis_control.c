@@ -54,16 +54,28 @@ static uint16_t g_enc_prev[4];
 static WheelPID g_pid[4];
 static float g_wheel_mps[4];
 static float g_wheel_duty[4];
-static float g_target_vx, g_target_vy, g_target_wz;
-static float g_last_vx, g_last_vy, g_last_wz;
-static uint32_t g_last_cmd_ms;
+static volatile float g_target_vx, g_target_vy, g_target_wz;
+static volatile uint32_t g_last_cmd_ms;
 static volatile uint8_t g_estop;
-static uint32_t g_ticks;
+static volatile uint32_t g_ticks;
 static ChassisPose g_pose;
 
 static float clampf(float v, float lo, float hi)
 {
     return (v < lo) ? lo : ((v > hi) ? hi : v);
+}
+
+/* 主循环/UART 写目标，TIM6 ISR 读目标；短临界区避免读到半更新组合。 */
+static inline uint32_t chassis_irq_lock(void)
+{
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    return primask;
+}
+
+static inline void chassis_irq_unlock(uint32_t primask)
+{
+    __set_PRIMASK(primask);
 }
 
 static int16_t encoder_delta(TIM_HandleTypeDef *htim, uint16_t *prev)
@@ -141,7 +153,6 @@ void Chassis_Init(void)
     g_pose.y = 0.0f;
     g_pose.yaw = 0.0f;
     g_target_vx = g_target_vy = g_target_wz = 0.0f;
-    g_last_vx = g_last_vy = g_last_wz = 0.0f;
     g_last_cmd_ms = HAL_GetTick();
     g_estop = 0;
     g_ticks = 0;
@@ -165,29 +176,34 @@ void Chassis_Init(void)
 
 void Chassis_SetBodyVelocity(float vx, float vy, float wz)
 {
+    uint32_t primask = chassis_irq_lock();
     g_target_vx = clampf(vx, -CHASSIS_MAX_VX_MPS, CHASSIS_MAX_VX_MPS);
     g_target_vy = clampf(vy, -CHASSIS_MAX_VY_MPS, CHASSIS_MAX_VY_MPS);
     g_target_wz = clampf(wz, -CHASSIS_MAX_WZ_RADPS, CHASSIS_MAX_WZ_RADPS);
     g_last_cmd_ms = HAL_GetTick();
     g_estop = 0;
+    chassis_irq_unlock(primask);
 }
 
 void Chassis_EmergencyStop(void)
 {
+    uint32_t primask = chassis_irq_lock();
     g_estop = 1;
     g_target_vx = g_target_vy = g_target_wz = 0.0f;
-    g_last_vx = g_last_vy = g_last_wz = 0.0f;
     for (uint8_t i = 0; i < 4; ++i) {
         g_pid[i].integral = 0.0f;
         g_wheel_duty[i] = 0.0f;
     }
     motor_stop_all(1);
+    chassis_irq_unlock(primask);
 }
 
 void Chassis_ClearEmergencyStop(void)
 {
+    uint32_t primask = chassis_irq_lock();
     g_estop = 0;
     g_last_cmd_ms = HAL_GetTick();
+    chassis_irq_unlock(primask);
 }
 
 /* 车体速度 -> 四轮目标线速度（X 型，±1 系数，不乘 cos45） */
@@ -277,7 +293,24 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     g_ticks++;
 }
 
-ChassisPose Chassis_GetPose(void) { return g_pose; }
-void Chassis_GetWheelSpeeds(float out_mps[4]) { memcpy(out_mps, g_wheel_mps, sizeof(g_wheel_mps)); }
-void Chassis_GetWheelDuty(float out_duty[4]) { memcpy(out_duty, g_wheel_duty, sizeof(g_wheel_duty)); }
+ChassisPose Chassis_GetPose(void)
+{
+    uint32_t primask = chassis_irq_lock();
+    ChassisPose p = g_pose;
+    chassis_irq_unlock(primask);
+    return p;
+}
+void Chassis_GetWheelSpeeds(float out_mps[4])
+{
+    uint32_t primask = chassis_irq_lock();
+    for (uint8_t i = 0; i < 4; ++i) out_mps[i] = g_wheel_mps[i];
+    chassis_irq_unlock(primask);
+}
+
+void Chassis_GetWheelDuty(float out_duty[4])
+{
+    uint32_t primask = chassis_irq_lock();
+    for (uint8_t i = 0; i < 4; ++i) out_duty[i] = g_wheel_duty[i];
+    chassis_irq_unlock(primask);
+}
 uint32_t Chassis_GetControlTicks(void) { return g_ticks; }
