@@ -2,23 +2,25 @@
 
 **当前已完成切换：**
 
-- 设备：`/dev/video2`（UVC，系统名 `LRCP V720P`，传感器按 OV9281 黑白使用）
+- 设备：LRCP V720P（UVC，枚举名 `LRCP V720P`，型号 `LRCP720P_OV9281`；传感器按 OV9281 黑白使用）；默认设备路径为稳定 by-id：
+  `/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0`
+  （当前机器上该 by-id 指向 `/dev/video0`；`/dev/video2` 可能是内置相机，不要依赖 `/dev/videoN`）
 - 采集：1280×720 @ 60 fps、**MJPG**（相机实际支持 120 fps）
 - 镜头：4 mm，水平 FOV 约 50°
 - 检测：`real_detector_node.py` 只使用**灰度灯条**，不再使用 HSV/color 双模式
 - 当前实机 v4l2 设置（可调）：
   ```bash
-  v4l2-ctl -d /dev/video2 --set-ctrl=auto_exposure=1
-  v4l2-ctl -d /dev/video2 --set-ctrl=exposure_time_absolute=50
-  v4l2-ctl -d /dev/video2 --set-ctrl=gain=48
-  v4l2-ctl -d /dev/video2 --set-ctrl=white_balance_automatic=0
-  v4l2-ctl -d /dev/video2 --set-ctrl=white_balance_temperature=4600
+  CAMERA_DEVICE=/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0
+  v4l2-ctl -d "$CAMERA_DEVICE" --set-ctrl=auto_exposure=1
+  v4l2-ctl -d "$CAMERA_DEVICE" --set-ctrl=exposure_time_absolute=50
+  v4l2-ctl -d "$CAMERA_DEVICE" --set-ctrl=gain=48
+  v4l2-ctl -d "$CAMERA_DEVICE" --set-ctrl=white_balance_automatic=0
+  v4l2-ctl -d "$CAMERA_DEVICE" --set-ctrl=white_balance_temperature=4600
   ```
   这些是当前室内场景初值；到现场需按曝光/反光重新整定。
 
-> 设备重插后 video 编号可能变化；可用
-> `/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0`
-> 固定，或先 `v4l2-ctl --list-devices` 确认。
+> 设备重插后 video 编号可能变化；**仓库默认已使用上面的 by-id 路径**；
+> 若 by-id 不存在，先用 `v4l2-ctl --list-devices` / `ls -l /dev/v4l/by-id/` 确认外置相机是否插入。
 
 ## 1. 推荐档位与关键规格
 
@@ -44,23 +46,27 @@
 ## 2. 切换步骤（Linux）
 
 ```bash
-# 1) 找到外置摄像头的 capture 节点（UVC 常出现 video0 元数据 + video1 采集）
+# 1) 找到外置摄像头的 capture 节点（UVC 常出现一个采集节点 + 一个元数据节点）
 v4l2-ctl --list-devices
-ls -l /dev/video*
+ls -l /dev/video* /dev/v4l/by-id/
 
 # 2) 查看支持的分辨率/帧率/格式
-v4l2-ctl -d /dev/video2 --list-formats-ext
+CAMERA_DEVICE=/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0
+v4l2-ctl -d "$CAMERA_DEVICE" --list-formats-ext
 
-# 3) 试打开（外置设备号以实际为准，常见 /dev/video2 或 /dev/video4）
-CAMERA_DEVICE=/dev/video2 tools/run_real.sh
+# 3) 试打开（默认即使用上面的 by-id；只有换设备时才需要设置 CAMERA_DEVICE）
+tools/run_real.sh
 ```
+
+`run_real.sh` 在 by-id 不存在时会直接报错并打印 `v4l2-ctl --list-devices`，不会静默打开内置相机。
 
 `tools/run_real.sh` 已支持 `CAMERA_DEVICE`；`real/config/real.yaml` 里对应：
 
 ```yaml
 real_camera_node:
   ros__parameters:
-    device: "/dev/video2"       # 外置摄像头 capture 节点
+    device: "/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0"
+    # 稳定 by-id；当前机器上指向 /dev/video0
     width: 1280
     height: 720
     fps: 60.0
@@ -75,13 +81,14 @@ real_camera_node:
 
 ## 3. 代码/配置层面还要注意
 
-1. **设备号不一定是 video0**：外置 USB 摄像头常是 `video2`/`video4`；先 `v4l2-ctl --list-devices`。
+1. **默认用 by-id，不依赖 videoN**：外置 USB 摄像头编号可能变化（当前 LRCP 是 `/dev/video0`，`/dev/video2` 是内置相机）；先 `v4l2-ctl --list-devices` 和 `ls -l /dev/v4l/by-id/`。
 2. **格式/带宽**：USB2 下 720p60 通常必须 `MJPG`；`YUYV` 未压缩，带宽/CPU 高，可能掉帧。
 3. **曝光/白平衡**：当前节点只设置分辨率/帧率/FOURCC；建议先用 `v4l2-ctl` 固定：
    ```bash
-   v4l2-ctl -d /dev/video2 --set-ctrl=auto_exposure=1
-   v4l2-ctl -d /dev/video2 --set-ctrl=exposure_time_absolute=50
-   v4l2-ctl -d /dev/video2 --set-ctrl=white_balance_automatic=0
+   CAMERA_DEVICE=/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0
+   v4l2-ctl -d "$CAMERA_DEVICE" --set-ctrl=auto_exposure=1
+   v4l2-ctl -d "$CAMERA_DEVICE" --set-ctrl=exposure_time_absolute=50
+   v4l2-ctl -d "$CAMERA_DEVICE" --set-ctrl=white_balance_automatic=0
    ```
    具体控件名以 `v4l2-ctl --list-ctrls` 为准；不同 UVC 相机支持项不同。
 4. **缓冲延迟**：如出现“画面慢半拍”，可在 `real_camera_node.py` 打开后设置
@@ -116,7 +123,7 @@ real_camera_node:
 
 ## 5. 当前结论
 
-- 已完成 **OV9281 黑白 UVC + 1280×720@60 + 4 mm/50°** 的接入；
+- 已完成 **LRCP V720P（型号 LRCP720P_OV9281）/OV9281 黑白 UVC + 1280×720@60 + 4 mm/50°** 的接入；默认设备为上述 by-id（当前机器上指向 `/dev/video0`）；
 - 当前不需要额外驱动，`v4l2-ctl` 只用于整定曝光/增益/白平衡；
 - 检测已改为灰度灯条；不再需要彩色/双模式；
 - 现场需要重调 `mono_*`、bar 面积/聚类、`hough_scale` 等参数。

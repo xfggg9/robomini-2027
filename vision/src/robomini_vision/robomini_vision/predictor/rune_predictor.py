@@ -188,6 +188,7 @@ class RunePredictor:
         mode = "constant"
         omega_est = c1
         theta_pred = c0 + c1 * tau_pred
+        theta_now = c0
         res_rmse = lin_rmse
         # ---- 正弦拟合（大符）：仅当明显优于线性时采用 ----
         t_sin, th_sin = self._window(now, self.window_sine)
@@ -198,6 +199,8 @@ class RunePredictor:
                 if sin_rmse < self.sine_gain * lin_rmse and sin_rmse < 0.02:
                     mode = "sine"
                     c0, c1, a_c, b_c = sin_coef
+                    # τ=0 时模型值为 c0 + a_c（cos(0)=1、sin(0)=0），不是 c0
+                    theta_now = c0 + a_c
                     theta_pred = (
                         c0
                         + c1 * tau_pred
@@ -223,7 +226,7 @@ class RunePredictor:
         res.ok = True
         res.mode = mode
         res.theta = float(theta_pred)
-        res.theta_now = float(c0)
+        res.theta_now = float(theta_now)
         res.omega = float(omega_est)
         res.residual = float(res_rmse)
         return res

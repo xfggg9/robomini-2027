@@ -220,6 +220,7 @@ class TrackedDetection:
     lost: int
     frame: Optional[FrameDetection] = None
     process_ms: float = 0.0
+    pending_generation: int = 0
 
     @property
     def visible_slots(self) -> int:
@@ -580,7 +581,9 @@ class DetectionTracker:
     * pending 丢失不超过 ``max_lost_frames`` 帧时保持上次输出（coasting），confidence 按
       ``coast_confidence_decay`` 指数衰减（衰减到 <0.35 后火控自然停火，避免用过期目标射击）；
     * 非 pending 槽位的 ACTIVE/OFF 用 ``state_debounce_frames`` 帧去抖，抑制亮比抖动；
-    * pending 切换时按 72° 循环移位做槽位编号连续映射。
+    * pending 切换时按 72° 循环移位做槽位编号连续映射；
+    * 只有“新 pending 目标被去抖接受”才递增 ``pending_generation``（换靶/阶段重置/
+      丢失后重新捕获），同一 pending 靶随机关连续旋转不递增。
     """
 
     def __init__(self, detector: RuneDetector) -> None:
@@ -597,6 +600,9 @@ class DetectionTracker:
         self._change_counts = [0] * TARGET_COUNT
         self._last_output: Optional[TrackedDetection] = None
         self._last_confidence = 0.0
+        self._generation = 0
+        self._have_accepted_pending = False
+        self._accepted_pending_theta: Optional[float] = None
 
     # ---------------------------------------------------------------- 工具
     @property
@@ -618,6 +624,8 @@ class DetectionTracker:
         self._change_counts = [0] * TARGET_COUNT
         self._last_output = None
         self._last_confidence = 0.0
+        self._have_accepted_pending = False
+        self._accepted_pending_theta = None
 
     def _update_filter_states(self, frame: FrameDetection) -> List[int]:
         """槽位级去抖（含 pending 切换导致的循环移位）。"""
@@ -630,8 +638,9 @@ class DetectionTracker:
 
         shift = int(round(wrap_pi(frame.phase - self._filter_phase) / TARGET_STEP))
         if shift:
-            self._filter_states = rotate_states(self._filter_states, shift)
-            self._change_counts = [self._change_counts[(k - shift) % TARGET_COUNT] for k in range(TARGET_COUNT)]
+            # 新相位 = 旧相位 + shift·72° → 新槽位 k 对应旧槽位 k+shift
+            self._filter_states = rotate_states(self._filter_states, -shift)
+            self._change_counts = [self._change_counts[(k + shift) % TARGET_COUNT] for k in range(TARGET_COUNT)]
         n = self.params.state_debounce_frames
         for k in range(TARGET_COUNT):
             if target[k] == self._filter_states[k]:
@@ -670,6 +679,8 @@ class DetectionTracker:
                 self._filter_states = None
                 self._filter_phase = None
                 self._phase = None
+                self._have_accepted_pending = False
+                self._accepted_pending_theta = None
 
         if frame.phase is not None:
             self._phase = float(frame.phase)
@@ -679,6 +690,21 @@ class DetectionTracker:
         )
 
         if valid and pending_seen:
+            # 新目标判定：首次接受；或相对上次已接受的 pending 极角跳变超过半个槽位
+            accepted_theta = frame.pending_theta
+            is_new = not self._have_accepted_pending
+            if (
+                not is_new
+                and accepted_theta is not None
+                and self._accepted_pending_theta is not None
+                and abs(wrap_pi(accepted_theta - self._accepted_pending_theta)) > 0.5 * TARGET_STEP
+            ):
+                is_new = True
+            if is_new:
+                self._generation += 1
+            self._have_accepted_pending = True
+            if accepted_theta is not None:
+                self._accepted_pending_theta = accepted_theta
             filtered = self._update_filter_states(frame)
             out = TrackedDetection(
                 states=[int(s) for s in filtered],
@@ -695,6 +721,7 @@ class DetectionTracker:
                 lost=self._lost,
                 frame=frame,
                 process_ms=frame.process_ms,
+                pending_generation=self._generation,
             )
             self._last_confidence = out.confidence
             self._last_output = out
@@ -720,6 +747,7 @@ class DetectionTracker:
                 lost=self._lost,
                 frame=frame,
                 process_ms=frame.process_ms,
+                pending_generation=self._generation,
             )
             self._last_output = out
             return out
@@ -750,6 +778,7 @@ class DetectionTracker:
             lost=self._lost,
             frame=frame,
             process_ms=frame.process_ms,
+            pending_generation=self._generation,
         )
         self._last_output = out
         return out

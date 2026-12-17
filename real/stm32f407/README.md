@@ -1,8 +1,7 @@
 # STM32F407 麦轮控制工程（CubeMX 生成 + 用户代码）
 
-本目录是 `/home/xfg/stmrobomini/robomini` 的源码副本，可直接用 CMake 构建。
-实际烧录工程仍以 `/home/xfg/stmrobomini/robomini` 为准；两边同步修改。
-现成固件见本目录 `firmware/`；硬件安装/测试步骤见 `硬件安装与实车测试说明.md`。
+本目录是仓库内 STM32F407 麦轮工程的**唯一发布副本**，可直接用 CMake 构建并烧录。
+现成固件见本目录 `firmware/`（含 `SHA256SUMS`）；硬件安装/测试步骤见 `硬件安装与实车测试说明.md`。
 
 ## 1. 最终引脚表（已按用户确认）
 
@@ -94,10 +93,10 @@
   - `S` → `OK STOP`（短路制动）
   - `MV,<vx>,<vy>,<wz_mrad>` → `OK MV`（vx/vy mm/s，wz mrad/s；**无 ms 字段**）
   - `W,<wFL>,<wFR>,<wRL>,<wRR>` → `OK W`（-1000..1000；**统一轮序 FL,FR,RL,RR**）
-- **W 轮序冲突已统一**：旧协议文档中 `1=LF,2=LR,3=RF,4=RR` 已废弃；v2 一律 `FL,FR,RL,RR`，与 `mecanum_ik.h`、固件数组一致。
-- v2 不支持旧 `M/F/B/L/R`；`MV` 命令 **20–50 Hz** 持续发送，松手发 `MV,0,0,0` 或 `S`；100 ms 无命令固件自动短路制动。
+- **W 轮序冲突已统一**：旧协议文档中 `1=LF,2=LR,3=RF,4=RR` 已废弃；v2 一律 `FL,FR,RL,RR`，与固件轮序（`Core/Inc/chassis_control.h` 的 `WHEEL_LF/RF/LR/RR` 与 `Core/Src/uart_protocol.c` 的 W 解析）一致。
+- v2 不支持旧 `M/F/B/L/R`；`MV` 命令在 9600 8N1 下建议 **≤20 Hz** 持续发送（MV 帧约 19 B；W 帧更长，不要用 50 Hz），松手发 `MV,0,0,0` 或 `S`；100 ms 无命令固件自动短路制动。
 - 兼容：无 `$` 的旧行仍可临时解析，但回复为无帧格式；最终上位机请用 v2 帧。
-- 主机测试脚本：`tools/uart_control.py`（需 `pyserial`）。
+- 主机测试脚本：`tools/uart_control.py`（需 `pyserial`；`--repeat` 仅对 `--mv` 生效，按 `--rate` 固定周期发送，建议 ≤20 Hz）。
 
 ## 6. 构建
 

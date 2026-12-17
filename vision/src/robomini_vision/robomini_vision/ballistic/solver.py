@@ -29,11 +29,15 @@ def solve_aim(
     bullet_speed: Optional[float] = None,
 ) -> AimSolution:
     """给定期望命中点，解算云台指令角（含重力补偿与限位裁剪）。"""
-    yaw, pitch, flight = geom.solve_ballistic(point, speed=bullet_speed)
+    yaw, pitch, flight, pitch_clamped = geom.solve_ballistic(point, speed=bullet_speed)
     sol = AimSolution()
     clamped_yaw = geom.clamp_yaw(yaw)
     clamped_pitch = geom.clamp_pitch(pitch)
-    sol.clamped = abs(clamped_yaw - yaw) > 1e-9 or abs(clamped_pitch - pitch) > 1e-9
+    sol.clamped = (
+        bool(pitch_clamped)
+        or abs(clamped_yaw - yaw) > 1e-9
+        or abs(clamped_pitch - pitch) > 1e-9
+    )
     sol.yaw = clamped_yaw
     sol.pitch = clamped_pitch
     sol.flight_time = flight

@@ -1,0 +1,24 @@
+{
+  "_note": "从 2026-12-17 蓝方 100 s 仿真运行中抓取的一帧 AimStatus，fire_state=2（发弹当帧）。hits/shots 是本地火控累计量，不是裁判计分；本文件只用于展示字段和一次真实输出。",
+  "message": {
+    "fire_state": 2,
+    "motion_mode": "static",
+    "target_position": [
+      -0.3403942810603334,
+      -0.116,
+      1.0094354555548057
+    ],
+    "target_yaw": 0.17246577228570367,
+    "target_pitch": 0.31542565887952734,
+    "gimbal_yaw": 0.169602,
+    "gimbal_pitch": 0.314256,
+    "err_yaw": 0.0028637722857036696,
+    "err_pitch": 0.0011696588795273577,
+    "distance": 1.8849888340745653,
+    "flight_time": 0.159977127215344,
+    "hits": 9,
+    "shots": 13,
+    "last_hit_valid": true,
+    "latency_ms": 27.0
+  }
+}

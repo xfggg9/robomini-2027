@@ -5,7 +5,9 @@
 ## 1. 这条路径做什么
 
 ```text
-外置 OV9281 黑白相机 (/dev/video2, UVC, 1280×720@60, MJPG)
+外置 OV9281 黑白相机（枚举名 LRCP V720P，型号 LRCP720P_OV9281；
+默认设备 by-id: /dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0；
+UVC, 1280×720@60, MJPG）
   → real/nodes/real_camera_node.py
       /camera/image_raw/compressed（JPEG）、/camera/camera_info
   → real/nodes/real_detector_node.py（OV9281 灰度灯条 + 5 靶板二维跟随）
@@ -23,7 +25,7 @@ cd robomini-2027
 source tools/ros_env.sh          # 或 source /opt/ros/jazzy/setup.bash + sim/vision install
 tools/build_all.sh               # 首次需要构建视觉包
 
-CAMERA_DEVICE=/dev/video2 tools/run_real.sh
+tools/run_real.sh               # 默认使用上面的 by-id；换设备才需要 CAMERA_DEVICE=<设备>
 ```
 
 默认会打开两个窗口：
@@ -53,12 +55,16 @@ ros2 run rqt_image_view rqt_image_view /vision/annotated       # 标注图（默
 ## 3. 检查相机
 
 ```bash
-ls -l /dev/video*
-python3 -c "import cv2; c=cv2.VideoCapture(0); print(c.isOpened(), c.get(3), c.get(4)); c.release()"
+v4l2-ctl --list-devices
+ls -l /dev/v4l/by-id/
+python3 -c "import cv2; c=cv2.VideoCapture('/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0'); print(c.isOpened(), c.get(3), c.get(4)); c.release()"
 ```
 
 若打不开：确认用户在 `video` 组、设备未被其他程序占用（浏览器/会议软件常占用摄像头）；
-可用 `CAMERA_DEVICE=/dev/video2` 换设备。分辨率/帧率/设备在 `real/config/real.yaml` 调整。
+可用 `CAMERA_DEVICE=/dev/v4l/by-id/...` 换设备。分辨率/帧率/设备在 `real/config/real.yaml` 调整。
+
+> 当前机器上外置 LRCP V720P 枚举为 `/dev/video0`，`/dev/video2` 是内置相机；默认 by-id 不存在时
+> `tools/run_real.sh` 会直接报错并列出设备，不会静默打开内置相机。
 
 ## 4. 边界与说明
 
@@ -72,7 +78,7 @@ python3 -c "import cv2; c=cv2.VideoCapture(0); print(c.isOpened(), c.get(3), c.g
 
 | 路径 | 入口 | 相机 | 是否启动云台/发射 | 用途 |
 |---|---|---|---|---|
-| 现实 | `tools/run_real.sh` | OV9281 黑白 UVC（/dev/video2） | 否（代码保留但不启） | ② 真实相机画面 + 黑白检测 |
+| 现实 | `tools/run_real.sh` | OV9281 黑白 UVC（默认 by-id；枚举名 LRCP V720P） | 否（代码保留但不启） | ② 真实相机画面 + 黑白检测 |
 | 仿真 | `tools/run_demo.sh` | Gazebo 相机 | 是（完整打靶） | ①③④ 仿真识别/位姿/击打验证 |
 
 仿真路径的说明见 `README.md` 与 `docs/46-双路径运行说明.md`。

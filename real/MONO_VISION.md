@@ -14,9 +14,12 @@
 ## 1. 目标与硬件
 
 - 相机：**OV9281 黑白**，全局快门，USB（UVC），4 mm 镜头，水平 FOV 约 **50°**；
-- 实机设备：当前 `/dev/video2`（LRCP V720P UVC，1280×720 支持 120 fps，MJPG）；
+- 实机设备：LRCP V720P UVC（枚举名 `LRCP V720P`，型号 `LRCP720P_OV9281`；1280×720 支持 120 fps，MJPG）；
+  默认设备 by-id `/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0`
+  （当前机器上 LRCP V720P 枚举为 `/dev/video0`；`/dev/video2` 可能是内置相机）；
 - 采集配置：1280×720 @ 60 fps，MJPG；Hough 降到 0.5 倍；
-- 不再区分红/蓝方，只利用亮条数量（4=pending / 2=active）、几何、时序；
+- 不再区分红/蓝方；现实路径的三态只做二维近似（PENDING 由灯条簇数量+最近槽位，ACTIVE 由槽位 ROI 亮比），
+  不做严格 4 条/2 条判定；几何、时序仍沿用；
 - 5 靶板 Hough / 二维跟随沿用原算法；仅灯条 mask 从 HSV 改为灰度。
 
 ## 2. 参考资料与可借鉴点
@@ -60,14 +63,15 @@
 - mono 模式：`mono_mask` → `find_bars`/`cluster_bars` → 原五靶板/槽位/二维跟随；
 - 1280×720 全图 Hough 较慢，新增 `hough_scale=0.5`：先缩到 640×360 做 Hough，再按比例还原；
   在旧内置相机 1280×720 上实测检测约 2.8 fps → 约 12 fps（具体以实车为准）；
-- 4 条亮=pending、2 条亮=active 的几何判断继续由原 `pending_min_bars`/`active_min_bars`
-  和槽位 ROI 亮比完成；不再使用红蓝颜色。
+- 现实路径 PENDING/ACTIVE 只做近似：PENDING = 存在 ≥ `pending_min_bars` 条灯条的簇并取最近槽位，
+  ACTIVE = 其余槽位 ROI 亮比 ≥ `slot_lit_ratio_active`；`active_min_bars`/`slot_lit_ratio_pending`
+  已从现实节点参数与 `real.yaml` 移除，不再做严格 4 条/2 条判定；不再使用红蓝颜色。
 - 增加 repo root path bootstrap，保证脚本直接启动时能导入 `real.mono_vision`。
 
 ### 修改 `real/config/real.yaml`
 
 - 相机：1280×720@60、MJPG、`hfov_deg=50`（OV9281+4 mm）；
-- 相机 device/分辨率/帧率/FOV 改为当前 OV9281；
+- 相机 `device` 默认改为 LRCP V720P 的稳定 by-id（见 §1；当前机器枚举为 `/dev/video0`），分辨率/帧率/FOV 改为当前 OV9281；
 - 新增 `mono_*` 参数；
 - 不再保留 `hsv_*`/`color_mode` 配置，real 分支只做黑白；
 - 灯条面积/聚类参数按 1280×720 给出初值并标注“到货后整定”。
@@ -92,11 +96,12 @@
 
 ## 5. 后续待确认/整定参数
 
-- 已确认 `/dev/video2` 的 MJPG/1280×720@120/1280×800@120；当前配置 60 fps；
+- 已确认 LRCP V720P 的 MJPG/1280×720@120/1280×800@120（当前机器上 LRCP V720P 枚举为 `/dev/video0`；
+  默认按 by-id 使用）；当前配置 60 fps；
 - `mono_threshold_mode` 选 Otsu/fixed/adaptive；`mono_threshold` 只在 fixed 用；
 - `mono_blur_kernel`、`mono_clahe_*`、`mono_morph_*`；
 - `bar_area_min/max`、`bar_min_side/max_side`、`bar_max_aspect`、`cluster_distance`；
-- `pending_min_bars`/`active_min_bars`、槽位亮比阈值；
+- `pending_min_bars`、槽位亮比阈值（现实路径只用 `slot_lit_ratio_active`；`active_min_bars`/`slot_lit_ratio_pending` 已移除）；
 - `hough_scale`（当前 0.5，影响速度/小靶检测，TBD）；
 - OV9281 4 mm 的实际 FOV/畸变/安装距离；必要时改 `hfov_deg`；
 - 若现场有白色反光/场地灯，需要增加 ROI/时序过滤或改为 adaptive 模式。

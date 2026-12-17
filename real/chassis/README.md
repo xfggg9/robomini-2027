@@ -1,7 +1,7 @@
 # 现实路径 · 四轮麦轮运动算法
 
 本目录是**纯算法内核**（不依赖 ROS/GPIO）；最终 STM32 工程见 `../stm32f407/`，实车引脚表也在那里。
-所有改动只在 `real` 分支。
+当前实现主线为 `real` 分支（`midterm` 与 `real` 同步为同一提交）。
 
 ## 1. 坐标与几何（来自 URDF）
 
@@ -91,7 +91,7 @@ print(cmd.wheel_linear_mps, cmd.duty)
 ### 仍需实车确认（详见 §8）
 
 1. 四轮编码器实际方向符号（TIM2/3/4/8 已配置为硬件四倍频）；
-2. USART2/HC-05 真实链路、手机 App 连续发送；
+2. USART2/HC-05 真实链路联调与手机 App 连续发送（串口 v2 协议已实现，待实机回环）；
 3. L298N 实测电流/温升与电池压降；
 4. 有效轮径、轮心偏移、装车后的车体原点；
 5. 短路制动的制动电流/温升是否可接受。
@@ -106,7 +106,7 @@ print(cmd.wheel_linear_mps, cmd.duty)
 | `odometry.py` | 轮位移/编码器里程计 |
 | `hal.py` | L298N 逻辑映射（无 GPIO） |
 | `demo.py` | 命令行演示 |
-| `../../tests/test_chassis.py` | host 测试 |
+| `../tests/test_chassis.py`（即 `real/tests/test_chassis.py`） | host 测试 |
 
 ## 7. STM32F407 底层实现
 
@@ -126,9 +126,9 @@ print(cmd.wheel_linear_mps, cmd.duty)
 | TBD-03 | 四轮编码器方向 | `CHASSIS_ENC_*_SIGN` 暂全 +1 | 前进时某轮 ticks 减少，改 -1 或对调黄绿线 |
 | TBD-04 | 串口/遥控真实链路 | USART2 PA2/PA3 9600 8N1 + v2 帧协议已实现；100ms 超时制动 | 需 USB-TTL/HC-05 实机回环；电平/接线需复核 |
 | TBD-05 | L298N 实测堵转/运行电流、电池压降 | 先限 70% 占空比 | 超 2 A/桥可能过热；建议 TB6612/DRV8871/BTS7960 |
-| TBD-06 | 有效轮径/轮心偏移/车体原点 | 轮径 100 mm；偏移 0 | 影响绝对速度/里程计；实车量准后改 `chassis_math.h` |
-| TBD-08 | 短路制动电流/温升 | `l298n_estop()` 默认短路制动 | 频繁急停可能过热，需实测 |
-| TBD-09 | 控制指令来源/协议 | 已定稿 v2 帧：V/P/S/MV/W；`MV` mm/s、mrad/s；W 轮序 FL,FR,RL,RR | 手机端 App 需按 20–50Hz 流式发送；旧 M/F/B/L/R 不支持 |
+| TBD-06 | 有效轮径/轮心偏移/车体原点 | 轮径 100 mm；偏移 0 | 影响绝对速度/里程计；实车量准后改 `real/stm32f407/Core/Inc/chassis_config.h`（C 侧）与 `real/config/chassis.yaml` |
+| TBD-08 | 短路制动电流/温升 | 急停/失联/`S` 命令默认短路制动（固件 `Chassis_EmergencyStop()` / 100 ms 超时） | 频繁急停可能过热，需实测 |
+| TBD-09 | 控制指令来源/协议 | 已定稿 v2 帧：V/P/S/MV/W；`MV` mm/s、mrad/s；W 轮序 FL,FR,RL,RR | 手机端 App 在 9600 8N1 下建议按 ≤20Hz 流式发送（W 帧更长，不要用 50Hz）；旧 M/F/B/L/R 不支持 |
 | TBD-10 | IMU | 当前未安装，`has_yaw=0` | 纯轮式 yaw 会漂移，后续加 IMU 再融合 |
 
 ### 当前假设
@@ -171,7 +171,7 @@ print(cmd.wheel_linear_mps, cmd.duty)
 - TIM6：50 Hz（PSC=8399、ARR=199 @ 84 MHz 定时器时钟）；
 - `TIM6_DAC_IRQHandler` → `HAL_TIM_PeriodElapsedCallback` → `Chassis` 50 Hz 控制；
 - 急停/失联：短路制动（ENA=100% 高、IN1=IN2=0）；
-- 当前未配置 UART/遥控接收：`Chassis_SetBodyVelocity()` 是待接入的控指令入口。
+- UART/遥控接收已在 `Core/Src/uart_protocol.c` 实现（USART2 PA2/PA3、v2 帧协议；见 §10）；`Chassis_SetBodyVelocity()` 为协议解析后的控制入口。
 
 ## 10. 串口遥控与松手停车（v2 定稿）
 
@@ -179,6 +179,6 @@ print(cmd.wheel_linear_mps, cmd.duty)
 - 帧格式：`$LEN,PAYLOAD*CRC8\r\n`；`LEN`=PAYLOAD ASCII 字节数；CRC8-CCITT(poly 0x07, init 0) 只覆盖 PAYLOAD；回复也带帧；
 - 命令：`V`、`P`、`S`、`MV,<vx>,<vy>,<wz_mrad>`、`W,<FL>,<FR>,<RL>,<RR>`；
 - `W` 轮序统一 `FL,FR,RL,RR`，旧协议 `1=LF,2=LR,3=RF,4=RR` 废弃；
-- 上位机 20–50 Hz 发送 `MV/W`；松手发 `MV,0,0,0` 或 `S`；100 ms 无命令自动短路制动；
+- 上位机在 9600 8N1 下建议约 20 Hz（≤20 Hz；W 帧更长，不要用 50 Hz）发送 `MV/W`；松手发 `MV,0,0,0` 或 `S`；100 ms 无命令自动短路制动；
 - 不再使用旧 `M/F/B/L/R`；
 - 接线、CRC 示例、主机脚本与烧录/实车测试见 `../stm32f407/硬件安装与实车测试说明.md`。

@@ -270,21 +270,78 @@ def test_tracker_coasts_then_drops_after_max_lost():
     assert out.mode in ("SEARCH", "LOST")
 
 
-def test_tracker_slot_shift_keeps_active_state_consistent():
-    """pending 换靶（相位挪一个 72° 槽）时，之前 ACTIVE 的槽位应映射到新编号。"""
+def test_tracker_slot_shift_maps_active_to_correct_slot():
+    """相位 -72° 换靶后，旧 slot2 的 ACTIVE 应映射到新 slot3（新槽位 k = 旧槽位 k+shift）。"""
     detector = _detector()
     tracker = DetectionTracker(detector)
     # 3 帧稳定：slot0=pending，slot2=active
     states = [TARGET_PENDING, TARGET_OFF, TARGET_ACTIVE, TARGET_OFF, TARGET_OFF]
     for _ in range(3):
         out = tracker.update(_fake_frame(True, theta=0.0, phase=0.0, states=states))
-    assert out.states[2] == TARGET_ACTIVE
+    assert out.states[2] == TARGET_ACTIVE and out.active_count == 1
 
-    # 相位整体 -72°（换到下一靶），原 slot2 的 ACTIVE 目标现在应是 slot1
+    # 相位整体 -72°（换到下一靶，旧 pending 转 OFF，新 pending 在 slot0），
+    # 原 slot2 的 ACTIVE 目标现在应在 slot3
     delta = -TARGET_STEP
-    shifted = [TARGET_PENDING, TARGET_ACTIVE, TARGET_OFF, TARGET_OFF, TARGET_OFF]
-    for _ in range(3):
+    shifted = [TARGET_PENDING, TARGET_OFF, TARGET_OFF, TARGET_ACTIVE, TARGET_OFF]
+    # 换靶首帧 pending 尚未重新去抖，仍要按正确方向搬移旧 ACTIVE（不能落到 slot1）
+    out = tracker.update(_fake_frame(True, theta=delta, phase=delta, states=shifted))
+    assert out.states[3] == TARGET_ACTIVE, out.states
+    assert out.states[1] != TARGET_ACTIVE, out.states
+    for _ in range(2):
         out = tracker.update(_fake_frame(True, theta=delta, phase=delta, states=shifted))
+    assert out.pending_valid
     assert out.states[0] == TARGET_PENDING
     assert out.active_count == 1
     assert out.states.count(TARGET_ACTIVE) == 1
+    assert out.states[3] == TARGET_ACTIVE
+
+
+def test_tracker_pending_generation_only_changes_on_new_target():
+    """同一 pending 随机关连续旋转不换代次；换靶/重捕后才递增。"""
+    tracker = DetectionTracker(_detector())
+    out = None
+    for _ in range(3):
+        out = tracker.update(_fake_frame(True, theta=0.0, phase=0.0))
+    assert out.pending_valid
+    gen0 = out.pending_generation
+
+    # 连续旋转：每帧极角 +0.08 rad，仍属同一 pending 靶，代次不变
+    theta = 0.0
+    for _ in range(8):
+        theta += 0.08
+        out = tracker.update(_fake_frame(True, theta=theta, phase=theta))
+        assert out.pending_valid
+        assert out.pending_generation == gen0
+
+    # 换靶：极角跳 72°，需重新去抖 3 帧后才接受新目标并递增代次
+    new_theta = theta + TARGET_STEP
+    out = tracker.update(_fake_frame(True, theta=new_theta, phase=new_theta))
+    assert not out.pending_valid
+    out = tracker.update(_fake_frame(True, theta=new_theta, phase=new_theta))
+    assert not out.pending_valid
+    out = tracker.update(_fake_frame(True, theta=new_theta, phase=new_theta))
+    assert out.pending_valid
+    assert out.pending_generation == gen0 + 1
+
+    # 同一新目标继续旋转：代次保持
+    out = tracker.update(_fake_frame(True, theta=new_theta + 0.05, phase=new_theta + 0.05))
+    assert out.pending_valid and out.pending_generation == gen0 + 1
+
+
+def test_tracker_pending_generation_after_loss_and_reacquire():
+    params = _params(max_lost_frames=3)
+    tracker = DetectionTracker(RuneDetector(params, default_geometry("blue")))
+    for _ in range(3):
+        out = tracker.update(_fake_frame(True, theta=0.0, phase=0.0))
+    gen0 = out.pending_generation
+    lost = _fake_frame(False, phase=0.0)
+    for _ in range(params.max_lost_frames + 1):
+        out = tracker.update(lost)
+    assert not out.pending_valid
+
+    # 旧轨迹已丢弃后重新捕获（即使位置相同）视为新代次
+    for _ in range(3):
+        out = tracker.update(_fake_frame(True, theta=0.0, phase=0.0))
+    assert out.pending_valid
+    assert out.pending_generation == gen0 + 1

@@ -65,7 +65,7 @@ chassis:
     baud: 9600
     format: "8N1"
     protocol: "v2 帧 $LEN,PAYLOAD*CRC8；V/P/S/MV/W；W=FL,FR,RL,RR"
-    command_rate_hz: 20
+    command_rate_hz: 20          # 9600 8N1 下建议 ≤20 Hz；W 帧更长，勿用 50 Hz
     command_timeout_ms: 100
     release_action: "上位机发 MV,0,0,0 或 S；否则 100ms 超时短路制动"
 

@@ -1,4 +1,4 @@
-"""火控与阶段（M3.7）：一靶一发、命中确认、零超发。
+"""火控与阶段（M3.7）：单发脉冲、命中确认、重试上限。
 
 规则约束（R1 §5.5.1/§5.5.3/§7.3）：
 * 每次只有唯一 pending 靶可打，重复命中已激活靶无效；
@@ -7,12 +7,18 @@
 
 命中确认使用**视觉可观测量**（不依赖仿真真值）：命中后本靶转为 active，
 detector 输出的 ``active_count`` 会 +1。单发脉冲后等待该增量；
-超时则重试（至多 max_retry 次），之后等待 pending 更新，绝不连喷。
+超时则重试（初始 1 发 + 至多 max_retry 次重试）。重试耗尽后进入 IDLE 并锁定
+当前 pending 目标：检测侧 ``pending_generation`` 未变化时不再对该目标发弹，
+直到换靶/新目标（代次变化）或阶段重置（active_count 下降）才解除。
+
+该机制用于抑制“同一目标无限重试”，但不保证绝对零超发：换靶过渡期或命中
+确认失败时仍可能多打 1 发。
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Optional
 
 __all__ = ["IDLE", "TRACK", "FIRE", "COOLDOWN", "FireController", "FireEvent"]
 
@@ -51,6 +57,9 @@ class FireController:
         self._retries = 0
         self._fired_theta = 0.0
         self._last_event = FireEvent()
+        self._target_generation: Optional[int] = None
+        self._exhausted = False
+        self._lock_active = 0
 
     # ------------------------------------------------------------------ 复位
     def reset(self) -> None:
@@ -58,13 +67,36 @@ class FireController:
         self._retries = 0
         self._fire_time = 0.0
         self._cool_until = 0.0
+        self._target_generation = None
+        self._exhausted = False
+        self._lock_active = 0
 
     # ------------------------------------------------------------------ 周期更新
-    def update(self, now: float, pending_valid: bool, active_count: int) -> FireEvent:
-        """每个控制周期调用一次；返回本周期发生的事件。"""
+    def update(
+        self,
+        now: float,
+        pending_valid: bool,
+        active_count: int,
+        target_generation: Optional[int] = None,
+    ) -> FireEvent:
+        """每个控制周期调用一次；返回本周期发生的事件。
+
+        ``target_generation``：检测侧给出的待激活靶代次（可选，旧三参调用不触发
+        代次变化逻辑）。代次变化表示旧 pending 目标已被替换（换靶/阶段重置/
+        丢失后重新捕获），FIRE 状态下不记命中/失误而回到待跟踪。
+        """
         event = FireEvent(state=self.state)
         now = float(now)
         active_count = int(active_count)
+
+        gen_changed = False
+        if target_generation is not None:
+            gen = int(target_generation)
+            if self._target_generation is None:
+                self._target_generation = gen
+            elif gen != self._target_generation:
+                gen_changed = True
+                self._target_generation = gen
 
         if self.state == FIRE:
             if active_count > self._active_before:
@@ -75,26 +107,41 @@ class FireController:
                 self._cool_until = now + self.cooldown
                 self._retries = 0
                 event.hit = True
+            elif gen_changed:
+                # 旧目标已被另一个 pending 目标替换：不把本次发弹记为命中/失误
+                self.last_hit_valid = False
+                self._retries = 0
+                self.state = TRACK if pending_valid else IDLE
             elif now - self._fire_time > self.hit_timeout:
                 self.last_hit_valid = False
                 self.misses += 1
                 self._retries += 1
                 event.miss = True
                 if self._retries > self.max_retry:
-                    # 多次未确认：等待 pending 更新（换靶/阶段推进）后再跟踪
+                    # 重试耗尽：锁定当前 pending 目标，直到换靶/阶段重置才解除
                     self.state = IDLE
+                    self._exhausted = True
+                    self._lock_active = active_count
                 else:
                     self.state = TRACK
         elif self.state == COOLDOWN:
             if now >= self._cool_until:
                 self.state = TRACK if pending_valid else IDLE
         elif self.state == TRACK:
+            if gen_changed:
+                self._retries = 0
             if not pending_valid:
                 self.state = IDLE
         else:  # IDLE
-            if pending_valid:
-                self.state = TRACK
+            if self._exhausted:
+                # 仅换靶/新目标（代次变化）或阶段重置（active_count 下降）解除锁定
+                if gen_changed or active_count < self._lock_active:
+                    self._exhausted = False
+                    self._retries = 0
+            elif gen_changed:
                 self._retries = 0
+            if pending_valid and not self._exhausted:
+                self.state = TRACK
         event.state = self.state
         self._last_event = event
         return event

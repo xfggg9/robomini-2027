@@ -119,3 +119,5 @@ aimer_node:
     bullet_speed: 12.0
     #: 识别置信度门限
     min_confidence: 0.35
+    #: 检测超时（s）：超过则视为无有效目标，进入重捕获
+    detection_timeout: 0.35

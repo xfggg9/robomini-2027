@@ -69,8 +69,8 @@ def solve_target(
     distance = float(np.linalg.norm(point - muzzle))
     if not (0.3 < distance < 8.0):
         return sol
-    yaw, pitch, flight = geom.solve_ballistic(point, speed=bullet_speed)
-    if abs(yaw) > geom.yaw_limit or not (geom.pitch_min <= pitch <= geom.pitch_max):
+    yaw, pitch, flight, pitch_clamped = geom.solve_ballistic(point, speed=bullet_speed)
+    if pitch_clamped or abs(yaw) > geom.yaw_limit:
         return sol
     sol.valid = True
     sol.theta = theta

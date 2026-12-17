@@ -22,5 +22,5 @@ uint32 hits
 uint32 shots
 # 最近一次开火是否确认命中（valid 仅来自视觉状态变化）
 bool last_hit_valid
-# 端到端处理耗时（ms，检测帧到指令下发）
+# 处理耗时（ms，图像时间戳到 aimer 收到检测帧）
 float32 latency_ms

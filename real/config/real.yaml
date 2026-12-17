@@ -1,13 +1,16 @@
 # 现实相机路径配置（真实环境，不启动仿真/云台/发射）
 #
-# 设备/分辨率以本机实测为准；当前默认 /dev/video2、1280×720@60、MJPG（OV9281 黑白）。
-# 外置 UVC 摄像头：先用 `v4l2-ctl --list-devices` 找 capture 节点（常见 /dev/video2），
-# 再改 device/width/height/fps/fourcc；选型与协议说明见 real/CAMERA.md。
+# 设备/分辨率以本机实测为准；默认使用稳定的 by-id 路径（LRCP V720P，枚举名 LRCP V720P，
+# 型号 LRCP720P_OV9281），1280×720@60、MJPG（OV9281 黑白）。
+# 不要依赖 /dev/videoN：设备重插/枚举顺序变化后编号可能变化（例如 /dev/video2 可能是内置相机）。
+# 外置 UVC 摄像头：先用 `v4l2-ctl --list-devices` / `ls -l /dev/v4l/by-id/` 确认 capture 节点；
+# 选型与协议说明见 real/CAMERA.md。
 
 real_camera_node:
   ros__parameters:
     use_sim_time: false
-    device: "/dev/video2"        # 当前外置 LRCP V720P/OV9281；重插后可用 /dev/v4l/by-id 固定
+    device: "/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0"
+    # 稳定 by-id；当前机器上该路径指向 /dev/video0，/dev/video2 是内置相机。
     width: 1280
     height: 720
     fps: 60.0                # 相机实际支持 120 fps；检测端 max_rate 20
@@ -57,9 +60,9 @@ real_detector_node:
     bar_max_side: 120.0
     bar_max_aspect: 8.0
     cluster_distance: 160.0         # 1280×720 初值；到货后整定
+    # 现实路径只做二维近似标注：PENDING = 存在 >= pending_min_bars 条灯的簇（取最近槽位），
+    # ACTIVE = 其余槽位 ROI 亮比 >= slot_lit_ratio_active；不做严格 4 条/2 条判定。
     pending_min_bars: 3
-    active_min_bars: 2
-    slot_lit_ratio_pending: 0.040
     slot_lit_ratio_active: 0.015
     #: 方案 A 二维跟随参数
     ring_ratio: 2.5               # 槽位圆半径 / 检测圆半径（无实物参数，按画面调）

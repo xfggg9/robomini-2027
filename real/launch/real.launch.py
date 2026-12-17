@@ -10,7 +10,9 @@
 用法::
 
     ros2 launch real/launch/real.launch.py
-    ros2 launch real/launch/real.launch.py device:=/dev/video2 display:=true show_annotated:=true
+    ros2 launch real/launch/real.launch.py \
+        device:=/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0 \
+        display:=true show_annotated:=true
 """
 
 from __future__ import annotations
@@ -65,8 +67,11 @@ def _launch_setup(context, *args, **kwargs):  # noqa: ARG001
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument("device", default_value="/dev/video2",
-                              description="外置 UVC 相机 capture 节点，如 /dev/video2"),
+        DeclareLaunchArgument(
+            "device",
+            default_value="/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0",
+            description="外置 UVC 相机 capture 节点（默认稳定 by-id；也可用 CAMERA_DEVICE 覆盖）",
+        ),
         DeclareLaunchArgument("config", default_value="",
                               description="real.yaml 路径（默认 real/config/real.yaml）"),
         DeclareLaunchArgument("display", default_value="true",

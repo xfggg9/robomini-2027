@@ -51,6 +51,14 @@ class EvalNode(Node):
         self.rune = None
         self.score = None
         self.status = None
+        # 评估窗口起点快照：/rune/reset 只清记分/灯态，不清发弹累计；
+        # 若评测在复位后启动，必须减去这些初值，才能得到窗口内的真实增减量。
+        self._initial_score = None
+        self._initial_balls = None
+        self._initial_penalty = 0
+        self._initial_mode_hits = [0, 0, 0, 0]
+        self._initial_shots = None
+        self._initial_hits = None
         self.gimbal_hist = deque(maxlen=500)   # (stamp, yaw, pitch)
         self.rune_stamp = 0.0
         self.fire_errs = []                    # (err_yaw, err_pitch) at fire frames
@@ -89,6 +97,9 @@ class EvalNode(Node):
             self.stage_seq.append(name)
 
     def _on_status(self, msg: AimStatus) -> None:
+        if self._initial_shots is None:
+            self._initial_shots = int(msg.shots)
+            self._initial_hits = int(msg.hits)
         prev_state = int(self.status.fire_state) if self.status is not None else -1
         self.status = msg
         self.mode_counter[str(msg.motion_mode)] += 1
@@ -100,6 +111,11 @@ class EvalNode(Node):
             self.err_pitch.append(float(msg.err_pitch))
 
     def _on_score(self, msg: ScoreBoard) -> None:
+        if self._initial_score is None:
+            self._initial_score = int(msg.total)
+            self._initial_balls = int(msg.balls_fired)
+            self._initial_penalty = int(msg.penalty)
+            self._initial_mode_hits = [int(v) for v in msg.mode_hits]
         self.score = msg
 
     # ---------------------------------------------------------------- 采样
@@ -169,17 +185,23 @@ class EvalNode(Node):
             "motion_modes": dict(self.mode_counter),
         }
         if self.score is not None:
+            initial_score = int(self._initial_score or 0)
+            initial_balls = int(self._initial_balls or 0)
+            initial_penalty = int(self._initial_penalty or 0)
             data.update(
                 {
-                    "score_total": int(self.score.total),
-                    "score_penalty": int(self.score.penalty),
-                    "balls_fired": int(self.score.balls_fired),
-                    "mode_hits": [int(v) for v in self.score.mode_hits],
+                    "score_total": int(self.score.total) - initial_score,
+                    "score_penalty": int(self.score.penalty) - initial_penalty,
+                    "balls_fired": int(self.score.balls_fired) - initial_balls,
+                    "mode_hits": [
+                        int(v) - int(i)
+                        for v, i in zip(self.score.mode_hits, self._initial_mode_hits)
+                    ],
                 }
             )
         if self.status is not None:
-            data["fire_shots"] = int(self.status.shots)
-            data["visual_hits"] = int(self.status.hits)
+            data["fire_shots"] = int(self.status.shots) - int(self._initial_shots or 0)
+            data["visual_hits"] = int(self.status.hits) - int(self._initial_hits or 0)
         return data
 
     @staticmethod
@@ -188,6 +210,7 @@ class EvalNode(Node):
             "| 指标 | 值 |",
             "|---|---|",
             f"| 采样时长 | {data.get('duration_s', 0):.1f} s |",
+            "| 计数口径 | 评估窗口内增量（已扣除启动/复位前累计值） |",
             f"| 采样帧数 | {data.get('samples', 0)} |",
             f"| pending 锁定率 | {data.get('pending_lock_rate', 0) * 100:.1f}% |",
             f"| 靶极角误差 RMS | {data.get('theta_err_rms_deg', 0):.2f}° |",

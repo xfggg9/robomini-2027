@@ -2,7 +2,7 @@
 
 职责
 ----
-* 用 OpenCV ``VideoCapture`` 打开外置 OV9281 UVC 相机（默认 ``/dev/video2``）；
+* 用 OpenCV ``VideoCapture`` 打开外置 OV9281 UVC 相机（默认按稳定 by-id：LRCP V720P，型号 LRCP720P_OV9281）；
 * 按配置分辨率/帧率采集，发布：
 
   - ``/camera/image_raw``（``sensor_msgs/Image``，bgr8，wall-clock 时间戳）
@@ -48,7 +48,11 @@ class RealCameraNode(Node):
     def __init__(self) -> None:
         super().__init__("real_camera_node")
 
-        self.declare_parameter("device", "/dev/video2")
+        # LRCP V720P 的稳定 by-id；不要依赖 /dev/videoN（可能被内置相机占用）。
+        self.declare_parameter(
+            "device",
+            "/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0",
+        )
         self.declare_parameter("width", 640)
         self.declare_parameter("height", 480)
         self.declare_parameter("fps", 30.0)

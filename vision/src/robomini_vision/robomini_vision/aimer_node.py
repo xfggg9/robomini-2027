@@ -8,10 +8,11 @@
                             └─► 火控状态机 (fire_control) ─► /vision_to_gimbal
 
 设计要点：
-* 主链路**不订阅任何仿真真值话题**（/rune/state、/rune/hit、/score）；
+* 主链路**不订阅任何仿真真值话题**（真值话题清单与静态检查见 docs/20 §6）；
   命中确认靠 detector 的 ``active_count`` 增量，纯视觉闭环，可直接移植实车。
 * 指令以 50 Hz 持续发布：仿真侧 1 s 无指令会回 idle，且云台是位置+前馈语义。
-* 单发脉冲：命中/超时确认前不会发第二颗，保证「一靶一发、零超发」。
+* 单发脉冲：命中/超时确认前不会发第二颗；连续未确认超过 ``max_retry`` 后按
+  ``pending_generation`` 锁定当前 pending 目标，直到换靶/阶段重置才解除。
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from robomini_vision_interfaces.msg import AimStatus, RuneDetection
 from .ballistic.solver import solve_aim
 from .common.geometry import VisionGeometry, default_geometry, wrap_pi
 from .controller.gimbal_controller import GimbalController
-from .fire_control.fire_controller import COOLDOWN, FIRE, IDLE, TRACK, FireController
+from .fire_control.fire_controller import COOLDOWN, FireController
 from .predictor.rune_predictor import TARGET_STEP, RunePredictor
 from .solver.pose_solver import solve_target
 
@@ -216,11 +217,18 @@ class AimerNode(Node):
                 self._publish_search(now)
             else:
                 self._publish_hold(now)
-            self.fire.update(now, False, 0)
+            if det is None:
+                self.fire.update(now, False, 0)
+            else:
+                # 无有效检测时不要把状态机当成“新目标/阶段重置”：沿用最近一帧的代次
+                # 与 active_count（仍可用于确认上一发命中），但 pending_valid=False。
+                self.fire.update(now, False, int(det.active_count), int(det.pending_generation))
             return
 
         # ---------- 解算待激活靶 ----------
-        event = self.fire.update(now, bool(det.pending_valid), int(det.active_count))
+        event = self.fire.update(
+            now, bool(det.pending_valid), int(det.active_count), int(det.pending_generation)
+        )
         if event.state == COOLDOWN:
             self._publish_search(now)
             if now - self._last_status >= 0.1:
@@ -239,7 +247,7 @@ class AimerNode(Node):
         )
         if not sol.valid:
             self._publish_hold(now)
-            self.fire.update(now, False, 0)
+            self.fire.update(now, False, int(det.active_count), int(det.pending_generation))
             return
 
         # ---------- 预测（含飞行时间/延迟补偿） ----------
@@ -282,6 +290,7 @@ class AimerNode(Node):
         can_fire = (
             self.enable_fire
             and self.fire.can_fire(now, aligned, stable, mode_ok)
+            and not aim.clamped
             and math.isfinite(cmd.yaw)
             and math.isfinite(cmd.pitch)
         )

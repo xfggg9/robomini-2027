@@ -1,0 +1,36 @@
+[real] device=/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0 display=false show_annotated=false (mono OV9281)
+[real] 只启动：真实相机 + 检测节点（+标注显示）；不启动仿真/云台/发射
+[INFO] [launch]: All log files can be found below /home/xfg/.ros/log/2026-12-17-20-50-07-625128-xfg-Bellator-36003
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: [real] 现实相机路径：device=/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0 display=False annotated_window=False；不启动仿真/云台/发射
+[INFO] [python3-1]: process started with pid [36032]
+[INFO] [python3-2]: process started with pid [36033]
+[python3-2] [INFO] [1797511807.969452532] [real_detector_node]: real_detector_node: image=/camera/image_raw/compressed mono=OV9281 compressed=True display=False ring_ratio=2.5
+[python3-1] [INFO] [1797511808.547545868] [real_camera_node]: 已打开现实相机（V4L2）: 1280x720@120.0fps，已读到首帧
+[python3-1] [INFO] [1797511808.548066838] [real_camera_node]: real_camera_node 启动: device='/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0' 1280x720@60 fourcc='MJPG' display=off raw=False compressed=True view=False
+[python3-1] [INFO] [1797511808.575283965] [real_camera_node]: 已发布真实相机画面: 1280x720 bgr8，frame_id='real_camera'；检测节点与标注显示见 real/README.md
+[python3-2] [INFO] [1797511808.963712503] [real_detector_node]: [real-detector] fps=7.0 frames=7
+[python3-1] [INFO] [1797511809.556689885] [real_camera_node]: [real-camera] 1280x720 fps=59.5/60 frames=60 read_fail=0
+[python3-2] [INFO] [1797511809.963677137] [real_detector_node]: [real-detector] fps=17.0 frames=24
+[python3-1] [INFO] [1797511810.554640421] [real_camera_node]: [real-camera] 1280x720 fps=60.1/60 frames=120 read_fail=0
+[python3-2] [INFO] [1797511810.963779420] [real_detector_node]: [real-detector] fps=17.0 frames=41
+[python3-1] [INFO] [1797511811.556636759] [real_camera_node]: [real-camera] 1280x720 fps=59.9/60 frames=180 read_fail=0
+[python3-2] [INFO] [1797511811.963869611] [real_detector_node]: [real-detector] fps=17.0 frames=58
+[python3-1] [INFO] [1797511812.556391792] [real_camera_node]: [real-camera] 1280x720 fps=60.0/60 frames=240 read_fail=0
+[python3-2] [INFO] [1797511812.963785297] [real_detector_node]: [real-detector] fps=17.0 frames=75
+[python3-1] [INFO] [1797511813.555364588] [real_camera_node]: [real-camera] 1280x720 fps=60.1/60 frames=300 read_fail=0
+[python3-2] [INFO] [1797511813.963969492] [real_detector_node]: [real-detector] fps=17.0 frames=92
+[python3-1] [INFO] [1797511814.555168975] [real_camera_node]: [real-camera] 1280x720 fps=60.0/60 frames=360 read_fail=0
+[python3-2] [INFO] [1797511814.963643481] [real_detector_node]: [real-detector] fps=16.0 frames=108
+[python3-1] [INFO] [1797511815.557024269] [real_camera_node]: [real-camera] 1280x720 fps=59.9/60 frames=420 read_fail=0
+[python3-2] [INFO] [1797511815.971766006] [real_detector_node]: [real-detector] fps=17.9 frames=126
+[python3-1] [INFO] [1797511816.556734970] [real_camera_node]: [real-camera] 1280x720 fps=60.0/60 frames=480 read_fail=0
+[python3-2] [INFO] [1797511816.963792492] [real_detector_node]: [real-detector] fps=17.1 frames=143
+[python3-1] [INFO] [1797511817.554912896] [real_camera_node]: [real-camera] 1280x720 fps=60.1/60 frames=540 read_fail=0
+[python3-2] [INFO] [1797511817.963830074] [real_detector_node]: [real-detector] fps=17.0 frames=160
+[python3-1] [INFO] [1797511818.557204574] [real_camera_node]: [real-camera] 1280x720 fps=59.9/60 frames=600 read_fail=0
+[python3-2] [INFO] [1797511818.963754006] [real_detector_node]: [real-detector] fps=17.0 frames=177
+[python3-1] [INFO] [1797511819.559348079] [real_camera_node]: [real-camera] 1280x720 fps=59.9/60 frames=660 read_fail=0
+[python3-2] [INFO] [1797511819.963666267] [real_detector_node]: [real-detector] fps=17.0 frames=194
+[python3-1] [INFO] [1797511820.558942880] [real_camera_node]: [real-camera] 1280x720 fps=60.0/60 frames=720 read_fail=0
+[python3-2] [INFO] [1797511820.963662388] [real_detector_node]: [real-detector] fps=17.0 frames=211

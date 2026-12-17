@@ -32,6 +32,7 @@ setup(
         "console_scripts": [
             "camera_node = robomini_vision.camera.camera_node:main",
             "detector_node = robomini_vision.detector.detector_node:main",
+            "aimer_node = robomini_vision.aimer_node:main",
         ],
     },
 )

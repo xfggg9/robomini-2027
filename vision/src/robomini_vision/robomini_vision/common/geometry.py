@@ -222,10 +222,12 @@ class VisionGeometry:
     # ------------------------------------------------------------------ 弹道
     def solve_ballistic(self, point: Sequence[float], speed: Optional[float] = None,
                         iteration: int = 4) -> tuple:
-        """解算命中 ``point`` 所需 yaw / pitch / 飞行时间（重力补偿，无空气阻力）。
+        """解算命中 ``point`` 所需 yaw / pitch / 飞行时间 / pitch 是否被限位。
 
         枪口位置随云台角变化，因此先按当前目标角迭代 4 次收敛枪口位置。
-        :return: ``(yaw, pitch, flight_time)``，rad / rad / s。
+        :return: ``(yaw, pitch, flight_time, pitch_clamped)``，rad / rad / s / bool。
+            ``pitch_clamped`` 表示目标超出俯仰可达范围、pitch 已被夹到限位；
+            调用方应结合业务决定是否拒绝瞄准/开火。
         """
         v = float(self.bullet_speed if speed is None else speed)
         if v <= 0.0:
@@ -233,6 +235,7 @@ class VisionGeometry:
         yaw = 0.0
         pitch = 0.0
         flight = 0.0
+        pitch_clamped = False
         for _ in range(max(1, iteration)):
             muzzle = self.muzzle(yaw, pitch)
             dx = float(point[0]) - muzzle[0]
@@ -243,12 +246,13 @@ class VisionGeometry:
             if d < 1e-6:
                 pitch = self.pitch_max if dz > 0 else self.pitch_min
                 flight = 0.0
+                pitch_clamped = True
                 break
-            pitch, flight = self._ballistic_pitch(d, dz, v)
-        return wrap_pi(yaw), float(pitch), float(flight)
+            pitch, flight, pitch_clamped = self._ballistic_pitch(d, dz, v)
+        return wrap_pi(yaw), float(pitch), float(flight), bool(pitch_clamped)
 
     def _ballistic_pitch(self, horizontal: float, dz: float, speed: float) -> tuple:
-        """解 ``dz = d·tanθ − g·d²/(2v²cos²θ)``，返回 (pitch, flight_time)。"""
+        """解 ``dz = d·tanθ − g·d²/(2v²cos²θ)``，返回 (pitch, flight_time, clamped)。"""
 
         def height_error(theta: float) -> float:
             c = math.cos(theta)
@@ -260,9 +264,12 @@ class VisionGeometry:
         f_lo, f_hi = height_error(lo), height_error(hi)
         if f_lo > 0.0:
             theta = lo
+            clamped = True
         elif f_hi < 0.0:
             theta = hi
+            clamped = True
         else:
+            clamped = False
             for _ in range(60):
                 mid = 0.5 * (lo + hi)
                 if height_error(mid) < 0.0:
@@ -271,7 +278,7 @@ class VisionGeometry:
                     hi = mid
             theta = 0.5 * (lo + hi)
         flight = horizontal / max(1e-6, speed * math.cos(theta))
-        return theta, flight
+        return theta, flight, clamped
 
     # ------------------------------------------------------------------ 工具
     def clamp_yaw(self, yaw: float) -> float:

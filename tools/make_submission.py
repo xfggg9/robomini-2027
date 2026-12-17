@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """组装中期考核提交包（目录 + zip）。
 
-只保留「效果实现必需」内容：
-  * 代码：vision/ 源码、real/（现实相机路径）、tools/、tests/、sim 官方仿真源码（随包附带，离线可复现）
-  * 文档：技术文档、考官版使用说明、仓库访问说明、README、参数总表、接口协议、测试报告
-  * 素材：视频（01/02/03/04）、标注图、evidence 采集日志与评测输出
-  * 排除：任务书/提交清单/开发规范等计划文档、.git、构建产物、raw 采集目录
+只保留「效果实现和评审必需」内容：
+  * 代码：vision/ 源码、real/（现实相机 + 麦轮 + STM32）、tools/、sim 官方仿真源码（随包附带，离线可复现）
+  * 文档：技术文档、考官版使用说明、仓库访问说明、提交包说明
+  * 素材：视频（01/02/03/04）、标注图、技术文档图、evidence 采集日志与结果摘要
+  * 排除：任务书/提交清单/开发规范等内部计划档案、.git、构建产物、raw 采集目录
 
 用法（仓库根目录执行）::
 
-    python3 tools/make_submission.py --name robomini-2027-midterm-20261125
+    python3 tools/make_submission.py --name robomini-2027-midterm-20261217
 """
 
 from __future__ import annotations
@@ -94,8 +94,8 @@ def write_version_info(path: str) -> None:
         "",
         "环境基线: Ubuntu 24.04 / ROS 2 Jazzy / Gazebo Harmonic 8.15.0 / Python 3.12 / OpenCV 4.6",
         "",
-        "说明: `midterm` 为仿真提交分支；OV9281 视觉、麦轮底盘与 STM32 固件在 `real` 分支；",
-        "      `real/stm32f407/` 含可烧录固件与硬件安装/测试说明。",
+        "说明: `real` 与 `midterm` 已同步到同一提交；OV9281 现实相机、麦轮底盘与 STM32 固件均在 `real/`。",
+        "      离线包不含 .git、内部 docs/ 历史档案；技术文档与使用说明为独立评审版。",
     ]
     with open(path, "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")
@@ -114,7 +114,7 @@ def make_zip(src_dir: str, zip_path: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default="robomini-2027-midterm-20261125")
+    parser.add_argument("--name", default="robomini-2027-midterm-20261217")
     parser.add_argument("--out", default=os.path.join(SUBMISSION, "dist"))
     parser.add_argument("--no-zip", action="store_true")
     args = parser.parse_args()
@@ -132,10 +132,6 @@ def main() -> int:
     print(f"[pack] real: {n} 文件")
     n = copy_tree(os.path.join(REPO, "tools"), os.path.join(out_root, "tools"))
     print(f"[pack] tools: {n} 文件")
-    n = copy_tree(os.path.join(REPO, "tests"), os.path.join(out_root, "tests"))
-    print(f"[pack] tests: {n} 文件")
-    n = copy_tree(os.path.join(REPO, "datasets"), os.path.join(out_root, "datasets"))
-    print(f"[pack] datasets: {n} 文件")
     if os.path.isdir(os.path.join(REPO, "sim", "robomini_sim")):
         n = copy_sim_tracked(os.path.join(out_root, "sim", "robomini_sim"))
         print(f"[pack] sim/robomini_sim: {n} 文件")
@@ -144,13 +140,6 @@ def main() -> int:
         if os.path.isfile(src):
             os.makedirs(os.path.join(out_root, "sim"), exist_ok=True)
             shutil.copy2(src, os.path.join(out_root, "sim", name))
-
-    # -------- 文档（排除任务书/提交清单/开发规范等计划文档） --------
-    docs_out = os.path.join(out_root, "docs")
-    os.makedirs(docs_out, exist_ok=True)
-    for rel in ("10-参数总表.md", "20-接口协议.md", "45-下位机算法暂缓说明.md", "46-双路径运行说明.md"):
-        shutil.copy2(os.path.join(REPO, "docs", rel), os.path.join(docs_out, rel))
-    copy_tree(os.path.join(REPO, "docs", "30-标定与测试报告"), os.path.join(docs_out, "30-标定与测试报告"))
 
     # -------- 提交材料 --------
     for name in ("技术文档.md", "技术文档.pdf", "使用说明-考官版.md", "使用说明-考官版.pdf", "仓库访问说明.md", "README-提交包说明.md"):
@@ -161,13 +150,16 @@ def main() -> int:
     write_version_info(os.path.join(out_root, "版本信息.txt"))
 
     # -------- 视频 / 标注图 / evidence --------
+    n = copy_tree(os.path.join(SUBMISSION, "figures"), os.path.join(out_root, "figures"))
+    print(f"[pack] figures: {n} 文件")
     copy_tree(os.path.join(SUBMISSION, "videos"), os.path.join(out_root, "videos"))
     copy_tree(os.path.join(SUBMISSION, "标注图"), os.path.join(out_root, "标注图"))
     copy_tree(os.path.join(SUBMISSION, "evidence"), os.path.join(out_root, "evidence"))
-    # demo.log 是必需证据（copy_tree 默认过滤 .log），单独复制
-    demo_log = os.path.join(SUBMISSION, "evidence", "demo.log")
-    if os.path.isfile(demo_log):
-        shutil.copy2(demo_log, os.path.join(out_root, "evidence", "demo.log"))
+    # 日志是必需证据（copy_tree 默认过滤 .log），单独复制
+    for log_name in ("demo.log", "real_camera_check.log"):
+        log_path = os.path.join(SUBMISSION, "evidence", log_name)
+        if os.path.isfile(log_path):
+            shutil.copy2(log_path, os.path.join(out_root, "evidence", log_name))
 
     total = sum(len(files) for _, _, files in os.walk(out_root))
     size_mb = sum(

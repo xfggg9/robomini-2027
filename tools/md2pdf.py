@@ -70,6 +70,33 @@ th { background: #e8f4f1; font-weight: bold; }
 tr { page-break-inside: avoid; }
 blockquote { margin: 2mm 0; padding: 1.5mm 3mm; border-left: 2pt solid #ccc; color: #444; background: #fafafa; }
 a { color: #075; text-decoration: none; word-break: break-all; }
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 3mm auto 1.2mm auto;
+  page-break-inside: avoid;
+}
+p > em:only-child {
+  display: block;
+  margin: 0 auto 2.5mm auto;
+  color: #4d5c59;
+  font-size: 9pt;
+  text-align: center;
+}
+figure {
+  margin: 3mm 0 4mm 0;
+  page-break-inside: avoid;
+  text-align: center;
+}
+figure img { margin: 0 auto 1.3mm auto; }
+figcaption {
+  font-size: 9pt;
+  line-height: 1.45;
+  color: #4d5c59;
+  text-align: center;
+  margin: 0 4mm;
+}
 """
 
 

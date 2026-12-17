@@ -7,7 +7,7 @@
 二维跟随思路（无真实物理参数时的近似方案）：
 
 1. 在灰度图上检测圆盘中心毂/中心圆（Hough 圆，带时间平滑）；
-2. 用已有 HSV 灯条检测/聚类结果确定 pending 簇，取其相对圆心的方位作为相位；
+2. 用灰度灯条 mask 的聚类结果确定 pending 簇，取其相对圆心的方位作为相位；
 3. 以圆心 + 半径 × ``ring_ratio`` 画出 5 个槽位，槽位随圆盘平移/缩放/旋转；
 4. 每个槽位内统计灯条 mask 亮比，给出 PENDING/ACTIVE/OFF 近似状态。
 
@@ -41,6 +41,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 from real.mono_vision import MonoParams, mono_mask  # noqa: E402
+from real.detector_utils import full_resolution, hub_candidate_score, resolve_hub  # noqa: E402
 
 __all__ = ["RealDiskTracker", "RealDetectorNode", "main"]
 
@@ -108,18 +109,14 @@ class RealDiskTracker:
             contrast = outer - inner
             if contrast < 8.0:  # 中心应明显暗于周围
                 continue
-            score = contrast + 0.2 * r
-            if self._last is not None:
-                score -= 0.6 * math.hypot(x - self._last[0], y - self._last[1])
-                score -= 0.3 * abs(r - self._last[2])
+            # Hough 在缩放图上跑；打分/平滑必须统一到全分辨率，避免与 self._last 混用两套坐标。
+            xf, yf, rf = full_resolution(x, y, r, inv_scale)
+            score = hub_candidate_score(contrast, xf, yf, rf, self._last)
             if best is None or score > best[0]:
-                best = (score, x, y, r)
+                best = (score, xf, yf, rf)
         if best is None:
             return None
         _, x, y, r = best
-        x = float(x) * inv_scale
-        y = float(y) * inv_scale
-        r = float(r) * inv_scale
         if self._last is not None:
             a = 0.5
             self._last = (
@@ -196,6 +193,8 @@ class RealDiskTracker:
                           key=lambda c: (c.count, c.area), reverse=True)
 
         out = bgr.copy()
+        # 优先中心毂；hub 失败但五靶板拟合成功时用五靶盘心/半径作为回退中心继续。
+        hub = resolve_hub(hub, plates, self.ring_ratio)
         if hub is None:
             for c in clusters:
                 cv2.circle(out, (int(c.u), int(c.v)), 12, _COLOR_CROSS, 1)
@@ -225,6 +224,8 @@ class RealDiskTracker:
 
         states = [_STATE_OFF] * 5
         slot_ratios = []
+        # 现实路径的三态是二维近似：PENDING 由“灯条簇数量 >= pending_min_bars”并转到最近槽位，
+        # 其余槽位由 ROI 亮比判 ACTIVE/OFF；不按严格 4 条/2 条灯条判定。
         if plates is not None:
             (pcx, pcy, pring), plate_list = plates
             cx, cy = pcx, pcy
@@ -313,8 +314,6 @@ class RealDetectorNode(Node):
         self.declare_parameter("bar_max_aspect", 8.0)
         self.declare_parameter("cluster_distance", 100.0)
         self.declare_parameter("pending_min_bars", 3)
-        self.declare_parameter("active_min_bars", 2)
-        self.declare_parameter("slot_lit_ratio_pending", 0.070)
         self.declare_parameter("slot_lit_ratio_active", 0.022)
         # 二维跟随
         self.declare_parameter("ring_ratio", 2.5)
@@ -339,8 +338,6 @@ class RealDetectorNode(Node):
             bar_max_aspect=float(self.get_parameter("bar_max_aspect").value),
             cluster_distance=float(self.get_parameter("cluster_distance").value),
             pending_min_bars=int(self.get_parameter("pending_min_bars").value),
-            active_min_bars=int(self.get_parameter("active_min_bars").value),
-            slot_lit_ratio_pending=float(self.get_parameter("slot_lit_ratio_pending").value),
             slot_lit_ratio_active=float(self.get_parameter("slot_lit_ratio_active").value),
         )
         self.mono_params = MonoParams(

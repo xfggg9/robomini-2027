@@ -25,7 +25,7 @@ import cv2
 import numpy as np
 import rclpy
 from rclpy.node import Node
-from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
+from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage, Image
 
 from robomini_interfaces.msg import GimbalToVision
@@ -110,6 +110,7 @@ class DetectorNode(Node):
         self.declare_parameter("slot_lit_ratio_pending", 0.070)
         self.declare_parameter("slot_lit_ratio_active", 0.022)
         self.declare_parameter("roi_radius_scale", 1.0)
+        self.declare_parameter("target_radius_tolerance", 0.10)
         self.declare_parameter("debounce_frames", 3)
         self.declare_parameter("max_lost_frames", 15)
         self.declare_parameter("state_debounce_frames", 3)
@@ -227,6 +228,7 @@ class DetectorNode(Node):
             slot_lit_ratio_pending=float(g("slot_lit_ratio_pending").value),
             slot_lit_ratio_active=float(g("slot_lit_ratio_active").value),
             roi_radius_scale=float(g("roi_radius_scale").value),
+            target_radius_tolerance=float(g("target_radius_tolerance").value),
             detect_scale=float(g("detect_scale").value),
             debounce_frames=int(g("debounce_frames").value),
             max_lost_frames=int(g("max_lost_frames").value),
@@ -372,6 +374,7 @@ class DetectorNode(Node):
         msg.theta = [float(x) for x in tracked.thetas]
         msg.active_count = int(tracked.active_count)
         msg.confidence = float(max(0.0, min(1.0, tracked.confidence)))
+        msg.pending_generation = int(tracked.pending_generation)
         self.pub_detection.publish(msg)
 
     def _publish_empty(self, msg: Image, stamp: float) -> None:
@@ -387,6 +390,7 @@ class DetectorNode(Node):
         det.theta = [_NAN] * TARGET_COUNT
         det.active_count = 0
         det.confidence = 0.0
+        det.pending_generation = 0
         self.pub_detection.publish(det)
         try:
             bgr = image_to_bgr(msg)

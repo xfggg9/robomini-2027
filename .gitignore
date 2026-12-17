@@ -49,3 +49,6 @@ submission/dist/
 submission/videos/
 submission/标注图/
 submission/*.zip
+
+# 提交证据：复盘需要的运行日志保留在仓库中，其余运行产物仍不入库
+!submission/evidence/*.log

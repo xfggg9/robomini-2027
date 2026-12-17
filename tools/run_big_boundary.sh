@@ -49,7 +49,7 @@ PY
 trap cleanup EXIT
 
 sleep 12
-python3 -u "${REPO_ROOT}/tools/big_boundary_test.py" --timeout 30 --settle 2.0 --out "${OUT}/big_boundary.json" | tee "${OUT}/big_boundary.md"
+python3 -u "${REPO_ROOT}/tools/big_boundary_test.py" --timeout 30 --settle 0.1 --out "${OUT}/big_boundary.json" | tee "${OUT}/big_boundary.md"
 timeout 8 ros2 topic echo --once /score > "${OUT}/score.txt" 2>&1 || true
 
 echo "[boundary] 完成: ${OUT}"
