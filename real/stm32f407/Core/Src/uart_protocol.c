@@ -9,7 +9,7 @@
  *   CRC8    = CRC-8/CCITT (poly 0x07, init 0x00) 只覆盖 PAYLOAD，2 位大写十六进制
  * 例：$10,MV,136,0,0*XX
  *
- * 响应同样使用上述帧格式；兼容旧的无帧头行协议（不推荐，仅过渡用）。
+ * 响应同样使用上述帧格式；无帧头的裸行命令仍可兼容（不推荐，上位机应使用上述帧格式）。
  *
  * 命令（v2 统一约定）：
  *   V                              -> RC-CAR V2.0
@@ -18,7 +18,7 @@
  *   MV,<vx>,<vy>,<wz_mrad>         -> OK MV（vx/vy mm/s，wz mrad/s）
  *   W,<wFL>,<wFR>,<wRL>,<wRR>      -> OK W（-1000..1000；统一轮序 FL,FR,RL,RR）
  * 说明：MV/W 不带 ms；由 100 ms 通信超时和上位机松手发送 S/零速保证停车。
- * 只实现 MV/W/S/V/P；协议 v1 的 M/F/B/L/R 不再使用。
+ * 当前协议命令为 MV/W/S/V/P；不提供 M/F/B/L/R。
  */
 #include "uart_protocol.h"
 #include "chassis_control.h"
@@ -121,7 +121,7 @@ static void handle_payload(const char *payload, int framed)
         reply("OK STOP", framed);
         return;
     }
-    /* MV：vx/vy mm/s，wz mrad/s；忽略旧协议可能带的第 5 个 ms 字段 */
+    /* MV：vx/vy mm/s，wz mrad/s；多余字段不参与解析 */
     if (sscanf(payload, "MV,%d,%d,%d", &vx, &vy, &wz_mrad) == 3) {
         Chassis_SetBodyVelocity((float)vx / 1000.0f,
                                 (float)vy / 1000.0f,
@@ -164,7 +164,7 @@ static void handle_line(char *line)
     if (n == 0) return;
 
     if (line[0] != '$') {
-        /* 兼容旧的无帧头 ASCII 行；不建议用于最终上位机 */
+        /* 兼容无帧头 ASCII 行；上位机应使用帧格式 */
         handle_payload(line, 0);
         return;
     }

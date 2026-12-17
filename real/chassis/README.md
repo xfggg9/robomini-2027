@@ -67,13 +67,13 @@ print(cmd.wheel_linear_mps, cmd.duty)
 `cmd_vel → ChassisController → MecanumModel → duty → L298N HAL`；
 反馈 `encoder ticks → Odometry`。
 
-## 4. 已排查/规避的旧实现问题
+## 4. 当前实现约束
 
-- 旧 AI 代码把麦轮公式乘了 `cos45°`，导致轮速只有 70.7%、里程计约 141%；本实现用 ±1；
-- 旧代码只在车体层限幅，轮速可能超出电机能力；本实现按轮速等比饱和；
-- 旧代码把占位轮径/轮序当成默认值且无告警；本实现显式配置、未知编码器禁用里程计；
-- 旧代码缺少轮序/极性；本实现 `WHEEL_NAMES`、`encoder_signs` 显式配置，测试锁定 LF/RF/LR/RR；
-- 旧代码无绝对尺度测试；本实现有 `vx=0.1 → 轮缘 0.1 m/s`、轮径/RPM 绝对换算测试。
+- 逆解使用 X 型 45° 辊子的 ±1 系数（不乘 `cos45°`），保证轮速与里程计尺度一致；
+- 轮速超限时在轮级做四轮等比饱和，不做逐轮独立截断，避免某轮超出电机能力；
+- 轮径、轮序显式配置；未知编码器时禁用里程计；
+- `WHEEL_NAMES`、`encoder_signs` 显式配置，测试锁定 LF/RF/LR/RR；
+- 测试覆盖绝对尺度：`vx=0.1 → 轮缘 0.1 m/s`，以及轮径/RPM 绝对换算。
 
 ## 5. 已确认与仍需实车确认
 
@@ -128,7 +128,7 @@ print(cmd.wheel_linear_mps, cmd.duty)
 | TBD-05 | L298N 实测堵转/运行电流、电池压降 | 先限 70% 占空比 | 超 2 A/桥可能过热；建议 TB6612/DRV8871/BTS7960 |
 | TBD-06 | 有效轮径/轮心偏移/车体原点 | 轮径 100 mm；偏移 0 | 影响绝对速度/里程计；实车量准后改 `real/stm32f407/Core/Inc/chassis_config.h`（C 侧）与 `real/config/chassis.yaml` |
 | TBD-08 | 短路制动电流/温升 | 急停/失联/`S` 命令默认短路制动（固件 `Chassis_EmergencyStop()` / 100 ms 超时） | 频繁急停可能过热，需实测 |
-| TBD-09 | 控制指令来源/协议 | 已定稿 v2 帧：V/P/S/MV/W；`MV` mm/s、mrad/s；W 轮序 FL,FR,RL,RR | 手机端 App 在 9600 8N1 下建议按 ≤20Hz 流式发送（W 帧更长，不要用 50Hz）；旧 M/F/B/L/R 不支持 |
+| TBD-09 | 控制指令来源/协议 | 已定稿 v2 帧：V/P/S/MV/W；`MV` mm/s、mrad/s；W 轮序 FL,FR,RL,RR | 手机端 App 在 9600 8N1 下建议按 ≤20Hz 流式发送（W 帧更长，不要用 50Hz）；当前协议不支持 M/F/B/L/R |
 | TBD-10 | IMU | 当前未安装，`has_yaw=0` | 纯轮式 yaw 会漂移，后续加 IMU 再融合 |
 
 ### 当前假设
@@ -178,7 +178,7 @@ print(cmd.wheel_linear_mps, cmd.duty)
 - 当前 STM32 工程已实现 **USART2 PA2=TX / PA3=RX，9600 8N1**；
 - 帧格式：`$LEN,PAYLOAD*CRC8\r\n`；`LEN`=PAYLOAD ASCII 字节数；CRC8-CCITT(poly 0x07, init 0) 只覆盖 PAYLOAD；回复也带帧；
 - 命令：`V`、`P`、`S`、`MV,<vx>,<vy>,<wz_mrad>`、`W,<FL>,<FR>,<RL>,<RR>`；
-- `W` 轮序统一 `FL,FR,RL,RR`，旧协议 `1=LF,2=LR,3=RF,4=RR` 废弃；
+- `W` 轮序统一为 `FL,FR,RL,RR`（按 v2 解析）；`1=LF,2=LR,3=RF,4=RR` 不是当前协议；
 - 上位机在 9600 8N1 下建议约 20 Hz（≤20 Hz；W 帧更长，不要用 50 Hz）发送 `MV/W`；松手发 `MV,0,0,0` 或 `S`；100 ms 无命令自动短路制动；
-- 不再使用旧 `M/F/B/L/R`；
+- 当前协议只支持 `V/P/S/MV/W`，不支持 `M/F/B/L/R`；
 - 接线、CRC 示例、主机脚本与烧录/实车测试见 `../stm32f407/硬件安装与实车测试说明.md`。

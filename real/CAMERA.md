@@ -1,13 +1,13 @@
 # 现实路径摄像头选型与切换（OV9281 黑白）
 
-**当前已完成切换：**
+**当前相机配置：**
 
 - 设备：LRCP V720P（UVC，枚举名 `LRCP V720P`，型号 `LRCP720P_OV9281`；传感器按 OV9281 黑白使用）；默认设备路径为稳定 by-id：
   `/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0`
   （当前机器上该 by-id 指向 `/dev/video0`；`/dev/video2` 可能是内置相机，不要依赖 `/dev/videoN`）
 - 采集：1280×720 @ 60 fps、**MJPG**（相机实际支持 120 fps）
 - 镜头：4 mm，水平 FOV 约 50°
-- 检测：`real_detector_node.py` 只使用**灰度灯条**，不再使用 HSV/color 双模式
+- 检测：`real_detector_node.py` 只使用**灰度灯条**（OV9281 黑白单模式，无 HSV/color 路径）
 - 当前实机 v4l2 设置（可调）：
   ```bash
   CAMERA_DEVICE=/dev/v4l/by-id/usb-LRCP_V720P_LRCP_V720P_200901010001-video-index0
@@ -123,7 +123,7 @@ real_camera_node:
 
 ## 5. 当前结论
 
-- 已完成 **LRCP V720P（型号 LRCP720P_OV9281）/OV9281 黑白 UVC + 1280×720@60 + 4 mm/50°** 的接入；默认设备为上述 by-id（当前机器上指向 `/dev/video0`）；
-- 当前不需要额外驱动，`v4l2-ctl` 只用于整定曝光/增益/白平衡；
-- 检测已改为灰度灯条；不再需要彩色/双模式；
+- 相机：**LRCP V720P（型号 LRCP720P_OV9281）/OV9281 黑白 UVC + 1280×720@60 + 4 mm/50°**；默认设备为上述 by-id（当前机器上指向 `/dev/video0`）；
+- 无需额外驱动，`v4l2-ctl` 只用于整定曝光/增益/白平衡；
+- 检测使用灰度灯条，仅黑白模式；
 - 现场需要重调 `mono_*`、bar 面积/聚类、`hough_scale` 等参数。

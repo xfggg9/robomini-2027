@@ -55,7 +55,7 @@ SIM_PID=$!
 sleep 12
 
 # 将靶子切到旋转模式（不启动 aimer，因此只旋转、不发射）
-echo "[sim-videos] 设置大符旋转（仅旋转，无 aimer/发弹）"
+echo "[sim-videos] 设置大能量机关旋转（仅旋转，无 aimer/发弹）"
 timeout 10 ros2 service call /rune/set_mode robomini_interfaces/srv/SetRuneMode \
   "{mode: 'big', a: 0.95, omega: 1.95}" > "${OUT}/set_mode.log" 2>&1 || true
 sleep 2

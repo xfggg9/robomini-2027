@@ -3,7 +3,7 @@
 
 只保留「效果实现和评审必需」内容：
   * 代码：vision/ 源码、real/（现实相机 + 麦轮 + STM32）、tools/、sim 官方仿真源码（随包附带，离线可复现）
-  * 文档：技术文档、考官版使用说明、仓库访问说明、提交包说明
+  * 文档：技术文档、使用说明、仓库访问说明、提交包说明
   * 素材：视频（01/02/03/04）、标注图、技术文档图、evidence 采集日志与结果摘要
   * 排除：任务书/提交清单/开发规范等内部计划档案、.git、构建产物、raw 采集目录
 
@@ -95,7 +95,7 @@ def write_version_info(path: str) -> None:
         "环境基线: Ubuntu 24.04 / ROS 2 Jazzy / Gazebo Harmonic 8.15.0 / Python 3.12 / OpenCV 4.6",
         "",
         "说明: `real` 与 `midterm` 已同步到同一提交；OV9281 现实相机、麦轮底盘与 STM32 固件均在 `real/`。",
-        "      离线包不含 .git、内部 docs/ 历史档案；技术文档与使用说明为独立评审版。",
+        "      离线包不含 .git、内部 docs/ 开发档案；技术文档与使用说明为独立评审版。",
     ]
     with open(path, "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")
@@ -142,7 +142,7 @@ def main() -> int:
             shutil.copy2(src, os.path.join(out_root, "sim", name))
 
     # -------- 提交材料 --------
-    for name in ("技术文档.md", "技术文档.pdf", "使用说明-考官版.md", "使用说明-考官版.pdf", "仓库访问说明.md", "README-提交包说明.md"):
+    for name in ("技术文档.md", "技术文档.pdf", "使用说明.md", "使用说明.pdf", "仓库访问说明.md", "README-提交包说明.md"):
         src = os.path.join(SUBMISSION, name)
         if os.path.isfile(src):
             shutil.copy2(src, os.path.join(out_root, name))

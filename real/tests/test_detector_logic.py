@@ -16,7 +16,7 @@ def test_hub_score_compares_full_resolution_coordinates():
     xf, yf, rf = full_resolution(100, 50, 10, 2.0)
     # 同一圆心/半径的零惩罚分数
     assert hub_candidate_score(30.0, xf, yf, rf, last) == pytest.approx(30.0 + 0.2 * 20.0)
-    # 旧 bug：直接用缩放图坐标与全分辨率 last 比较，会被错误罚分
+    # 直接用缩放图坐标与全分辨率 last 比较会被错误罚分
     wrong = hub_candidate_score(30.0, 100.0, 50.0, 10.0, last)
     assert wrong < hub_candidate_score(30.0, xf, yf, rf, last)
     # 离上一帧更远的候选分数更低

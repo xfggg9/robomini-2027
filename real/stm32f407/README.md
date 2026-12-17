@@ -43,15 +43,15 @@
 | `Core/Src/uart_protocol.c` | USART2 PA2/PA3、9600、v2 帧协议、MV/W/S/P/V |
 | `Core/Inc/uart_protocol.h` | 串口 API/`huart2` |
 
-## 3. 重要修正（原 CubeMX 生成代码与最终引脚不一致）
+## 3. 引脚与工程配置约束
 
-1. **TIM3 原生成 PA6/PA7，已改 PB4/PB5**；
-2. **TIM4 原生成 PD12/PD13，已改 PB6/PB7**；
-3. **编码器模式原为 TI1（x2），已改 TI12（x4）**，否则 11880 counts/rev 会差一倍；
-4. `.ioc` 的 `functionlistsort` 原残留 `TIM5`，已校正为 TIM4/TIM8；
+1. **TIM3 编码器引脚为 PB4/PB5**；
+2. **TIM4 编码器引脚为 PB6/PB7**；
+3. **编码器模式为 TI12（x4）**，对应 11880 counts/rev；
+4. `.ioc` 的 `functionlistsort` 为 TIM4/TIM8，重新生成时需保持；
 5. PB4 是 NJTRST，只使用 SWD；
 6. **PA11=TIM1_CH4 与 USB OTG FS 复用**：当前未启用 USB；以后启用 USB 时需改 PWM 通道/引脚；
-7. **UART 已在用户代码中直接初始化**（USART2 PA2/PA3，9600 8N1），不是由 CubeMX 生成的 `usart.c`；如果以后重新生成 CubeMX，需在 GUI 里补 USART2 配置，否则会被覆盖。
+7. **UART 在用户代码中直接初始化**（USART2 PA2/PA3，9600 8N1），不是由 CubeMX 生成的 `usart.c`；如果以后重新生成 CubeMX，需在 GUI 里补 USART2 配置，否则会被覆盖。
 
 ## 4. 控制算法
 
@@ -93,9 +93,9 @@
   - `S` → `OK STOP`（短路制动）
   - `MV,<vx>,<vy>,<wz_mrad>` → `OK MV`（vx/vy mm/s，wz mrad/s；**无 ms 字段**）
   - `W,<wFL>,<wFR>,<wRL>,<wRR>` → `OK W`（-1000..1000；**统一轮序 FL,FR,RL,RR**）
-- **W 轮序冲突已统一**：旧协议文档中 `1=LF,2=LR,3=RF,4=RR` 已废弃；v2 一律 `FL,FR,RL,RR`，与固件轮序（`Core/Inc/chassis_control.h` 的 `WHEEL_LF/RF/LR/RR` 与 `Core/Src/uart_protocol.c` 的 W 解析）一致。
-- v2 不支持旧 `M/F/B/L/R`；`MV` 命令在 9600 8N1 下建议 **≤20 Hz** 持续发送（MV 帧约 19 B；W 帧更长，不要用 50 Hz），松手发 `MV,0,0,0` 或 `S`；100 ms 无命令固件自动短路制动。
-- 兼容：无 `$` 的旧行仍可临时解析，但回复为无帧格式；最终上位机请用 v2 帧。
+- **W 轮序**：v2 统一为 **`FL,FR,RL,RR`**，与固件轮序（`Core/Inc/chassis_control.h` 的 `WHEEL_LF/RF/LR/RR` 与 `Core/Src/uart_protocol.c` 的 W 解析）一致；`1=LF,2=LR,3=RF,4=RR` 不是当前协议。
+- 当前协议（v2）命令集为 `V/P/S/MV/W`，不支持 `M/F/B/L/R`；`MV` 命令在 9600 8N1 下建议 **≤20 Hz** 持续发送（MV 帧约 19 B；W 帧更长，不要用 50 Hz），松手发 `MV,0,0,0` 或 `S`；100 ms 无命令固件自动短路制动。
+- 兼容性：无 `$` 帧头的裸行命令仍可解析，但回复为无帧格式；上位机应使用 v2 帧。
 - 主机测试脚本：`tools/uart_control.py`（需 `pyserial`；`--repeat` 仅对 `--mv` 生效，按 `--rate` 固定周期发送，建议 ≤20 Hz）。
 
 ## 6. 构建

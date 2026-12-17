@@ -1,12 +1,12 @@
 # 提交证据目录
 
-本目录只放与本次评审主结果直接相关的证据，避免混入不同轮次的历史数据。
+本目录只放与本次评审主结果直接相关的证据。
 
 | 文件 | 内容 |
 |---|---|
 | `demo.log` | 2026-12-17 蓝方 100 秒运行的日志（运行阶段；末尾以注释说明清理输出已省略） |
 | `final_run_results.md` | 主结果摘要与统计口径 |
-| `big_boundary.json` / `big_boundary.md` | 大符四角点补充测试 |
+| `big_boundary.json` / `big_boundary.md` | 大能量机关四角点补充测试 |
 | `aim_status_fire_sample.json` | 发弹时刻一次 `AimStatus` 采样 |
 | `real_camera_check.log` | 现实相机节点链路自检（非 04 视频） |
 

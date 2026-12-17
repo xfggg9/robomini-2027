@@ -6,6 +6,3 @@
 - `Core/Src/tim.c`：TIM1 20 kHz PWM、TIM2/3/4/8 编码器、TIM6 50 Hz；
 - `Core/Src/gpio.c`：8 路方向 GPIO；
 - `Core/Inc/chassis_config.h`：最终引脚/几何/参数。
-
-> 旧版 `real/mcu` 通用模板已移除（与最终 CubeMX 引脚/TIM8 不一致），历史版本仍在 Git 旧提交中。
-

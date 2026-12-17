@@ -13,7 +13,7 @@
 | `record_bag.sh` | 录制指定话题到 `evidence/bags/` |
 | `record_raw_video.py` | `/camera/image_raw` 原始画面 30 fps 录 mp4（无叠加/文字） |
 | `record_topic_video.py` | 任意图像话题录 mp4 |
-| `big_boundary_test.py` | 大符 a/ω 四角点边界测试核心（通过 `/rune/set_mode` 固定参数，输出 JSON/Markdown；默认 `--settle 1.0`） |
+| `big_boundary_test.py` | 大能量机关 a/ω 四角点边界测试核心（通过 `/rune/set_mode` 固定参数，输出 JSON/Markdown；默认 `--settle 1.0`） |
 | `run_big_boundary.sh` | 启动仿真并跑 `big_boundary_test.py` 四角点，调用参数 `--timeout 30 --settle 0.1`，输出 `big_boundary.json` / `big_boundary.md` |
 | `md2pdf.py` | Markdown → PDF（技术文档/使用说明） |
 | `eval/eval_run.py` | 离线/在线评测：位姿/角度误差、命中率、发弹与延迟统计（仅评测脚本订阅真值，不进主链路） |

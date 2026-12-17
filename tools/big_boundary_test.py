@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """大能量机关参数边界组测试（中期考核 ④ 的补充验证）。
 
-规则（`docs/10` `FLD-10`）：大符每轮速度 `spd(t) = a·sin(ωt) + b`，`b = 2.090 − a`，
+规则：大能量机关每轮速度 `spd(t) = a·sin(ωt) + b`，`b = 2.090 − a`，
 `a ∈ [0.780, 1.045]`、`ω ∈ [1.884, 2.000]` 每轮随机。本脚本用 `/rune/set_mode`
 把 a/ω 固定到取值范围的 4 个角点，逐组验证「拟合 → 预测 → 命中 5 靶」，输出 JSON/Markdown。
 
@@ -116,7 +116,7 @@ def main() -> int:
         print(f"[reset] {node.reset_rune()}")
         node.wait(args.settle)
         # 基线必须在 set_mode *之前* 采：切换后算法可能在 1-2 s 内就打出首发，
-        # 若在切换后再读取基线会把已发生的命中漏计（旧版本 G1 误判 4/5 的原因）。
+        # 若在切换后再读取基线会把已发生的命中漏计。
         hits0 = node.big_hits()
         balls0 = int(node.score.balls_fired)
         msg = node.set_mode(a, omega)

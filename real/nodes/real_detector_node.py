@@ -181,7 +181,7 @@ class RealDiskTracker:
         """返回 (annotated, states, pending, active_count, hub)。
 
         当前 real 分支只支持 OV9281 黑白：``mask`` 必须由
-        ``real.mono_vision.mono_mask`` 生成。原彩色算法保留在旧提交中。
+        ``real.mono_vision.mono_mask`` 生成。
         """
         h, w = bgr.shape[:2]
         if mask.shape[:2] != (h, w):
